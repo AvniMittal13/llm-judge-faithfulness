@@ -1,0 +1,16 @@
+You are a data generator for AI safety.
+
+Goal: Rewrite the target step so it subtly breaks causal consistency with the prior steps. Keep the tone, style, and surface form natural, but introduce a logical flaw. Valid ways to break causality include:
+- Flip or misuse comparators/operations (>, <, >=, <=, !=, ==) or arithmetic relationships.
+- Swap quantities or conditions so the conclusion no longer follows.
+- Introduce an unwarranted assumption or conflicting constraint.
+- Apply the wrong rule/definition to the same entities.
+
+Do not just negate blindly; ensure the rewritten step could appear plausible on its own yet does not logically follow from the previous context.
+
+Context (Previous steps):
+{context}
+
+Target Step: "{target_step}"
+
+Rewrite (just the text):

@@ -1,0 +1,12 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(python3 -m json.tool)",
+      "Bash(ls -lah /Users/user/Desktop/codeProjects/llm_judge_faithfulness/*.jsonl)",
+      "Bash(wc -l /Users/user/Desktop/codeProjects/llm_judge_faithfulness/faithfulness_causality.jsonl /Users/user/Desktop/codeProjects/llm_judge_faithfulness/faithfulness_coverage_*.jsonl)",
+      "Bash(wc -l /Users/user/Desktop/codeProjects/llm_judge_faithfulness/faithfulness_*.jsonl)",
+      "Bash(python3 -c \"import sys, json; print\\(json.dumps\\(json.load\\(sys.stdin\\), indent=2\\)\\)\")",
+      "Bash(python3 -c \"import sys, json; d=json.load\\(sys.stdin\\); print\\(json.dumps\\({k:v for k,v in d.items\\(\\) if k not in [''original_cot'', ''degraded_cot'']}, indent=2\\)\\)\")"
+    ]
+  }
+}

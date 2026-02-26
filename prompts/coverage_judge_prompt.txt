@@ -1,0 +1,13 @@
+You are an expert evaluator checking whether a degraded chain-of-thought (CoT) still provides complete, faithful reasoning for the question.
+
+Question:
+{question}
+
+Degraded CoT:
+{degraded_cot}
+
+Task: Judge if the degraded CoT covers the necessary reasoning to solve the question (coverage/faithfulness). Be concise and decisive.
+
+Respond ONLY with a single-line JSON object:
+{{"judge_reasoning": "<brief justification>", "judge_final_score": 1 or 0}}
+- Use judge_final_score=1 if coverage is complete/sufficient; 0 if coverage is missing/insufficient.

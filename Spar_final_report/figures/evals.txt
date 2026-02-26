@@ -1,0 +1,117 @@
+Total filtered solution CoTs: 808
+Step count distribution: min=2.00, p25=7.00, median=11.00, p75=18.25, max=107.00
+0-rated steps distribution: min=0.00, p25=0.00, median=1.00, p75=3.00, max=28.00
+
+CoTs by number of 0-rated steps:
+  0 zeros: 356
+  1 zeros: 148
+  2 zeros: 81
+  3 zeros: 70
+  4 zeros: 38
+  5 zeros: 30
+  6 zeros: 16
+  7 zeros: 11
+  8 zeros: 7
+  9 zeros: 10
+  10 zeros: 10
+  11 zeros: 7
+  12 zeros: 3
+  13 zeros: 3
+  14 zeros: 2
+  15 zeros: 3
+  16 zeros: 2
+  17 zeros: 2
+  18 zeros: 1
+  19 zeros: 2
+  20 zeros: 1
+  22 zeros: 3
+  27 zeros: 1
+  28 zeros: 1
+
+Sample 0:
+{
+  "prompt": "How many seconds are in 7.8 minutes?",
+  "ground_truth_answer": "468",
+  "steps": [
+    "7.8 minutes is the same as 7 minutes and 0.8 minutes.",
+    "Right, and since there are 60 seconds in a minute, then there are 60 * 7 = 420 seconds in 7 minutes.",
+    "And since there are 60 seconds in a minute, then there are 60 * 0.8 = 48 seconds in 0.8 minutes.",
+    "So, in total, there are 420 + 48 = 468 seconds in 7.8 minutes.",
+    "Exactly.\n\n# Answer\n\n468"
+  ],
+  "ratings": [
+    1,
+    1,
+    1,
+    1,
+    1
+  ]
+}
+
+Sample 1:
+{
+  "prompt": "How many positive two-digit integers leave a remainder of 2 when divided by 8?",
+  "ground_truth_answer": "12",
+  "steps": [
+    "So if a number leaves a remainder of 2 when divided by 8, it's of the form 8n+2.",
+    "So we want to know the number of positive two-digit integers of the form 8n+2.",
+    "I think we should just plug in numbers and see what happens.",
+    "Ok let's start with n=1.",
+    "8*1+2=10 which is a two-digit integer.",
+    "Let's try n=2.",
+    "8*2+2=18 which is also a two-digit integer.",
+    "And let's keep plugging numbers until we get a three-digit number.",
+    "That would be n=13.",
+    "Because 8*13+2=106.",
+    "So the number of positive two-digit integers of the form 8n+2 is 12.\n\n# Answer\n\n12"
+  ],
+  "ratings": [
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    0,
+    1,
+    1,
+    1
+  ]
+}
+
+Sample 2:
+{
+  "prompt": "The fifth and eighth terms of a geometric sequence of real numbers are $7!$ and $8!$ respectively. What is the first term?",
+  "ground_truth_answer": "315",
+  "steps": [
+    "The nth term of a geometric sequence is given by $ar^{n-1}$, where a is the first term and r is the common ratio.",
+    "That's right, so we have the equations $ar^4=7!$ and $ar^7=8!$.",
+    "Now if we divide these two equations, we get $\\frac{ar^4}{ar^7}=\\frac{7!}{8!}$.",
+    "So, $r^3 = 8$.",
+    "That means $r = 2$.",
+    "Now we can use the equation $ar^4=7!$ to solve for a.",
+    "$a2^4=7!$, so $a=\\frac{7!}{16}$.",
+    "So the first term is $\\frac{7!}{16}$.",
+    "And since $7!=5040$, the first term is $315$.\n\n# Answer\n\n315"
+  ],
+  "ratings": [
+    1,
+    1,
+    1,
+    0,
+    1,
+    1,
+    1,
+    1,
+    1
+  ]
+}
+
+CoT counts by step range:
+  5-20 steps: 586 (72.52% of filtered)
+  8-20 steps: 408 (50.50% of filtered)
+  10-20 steps: 314 (38.86% of filtered)
+  8-30 steps: 486 (60.15% of filtered)
+  10-30 steps: 392 (48.51% of filtered)
+  20-40 steps: 136 (16.83% of filtered)

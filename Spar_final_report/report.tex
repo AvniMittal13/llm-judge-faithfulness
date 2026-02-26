@@ -1,0 +1,478 @@
+% SPAR Midterm Report Template
+% Compatible with arXiv (TeX Live 2023+, pdflatex)
+%
+% To compile: latexmk -pdf report.tex
+% Or use the build scripts: build report.tex
+
+% ============================================================================
+% DOCUMENT CLASS
+% ============================================================================
+% Options: midterm | final | arxiv
+% - midterm: For mid-program report
+% - final: For end-of-program report
+% - arxiv: For converting your report into a preprint for arXiv
+\documentclass[final]{sparreport}
+
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage{natbib}
+\usepackage{subcaption}
+
+% ============================================================================
+% METADATA
+% ============================================================================
+\title{C²-Faith: Evaluating LLM Judges for Causal and Coverage Faithfulness and Auditing Mixture-of-Experts
+}
+
+\author{
+  \textbf{Avni Mittal}\\
+  \texttt{avni.mittal2002@gmail.com}
+  % Optional: Add institution/affiliation (recommended for arXiv mode):
+  % \\
+  % Your Institution
+  % Add more authors (including mentors) with \and:
+  \and
+  \textbf{Rauno Arike}\\
+  \texttt{rauno.arike@gmail.com}\\
+  % Mentor Institution
+}
+
+\sparround{Fall 2025}
+
+% ============================================================================
+% DOCUMENT BEGINS
+% ============================================================================
+\begin{document}
+
+\maketitle
+
+% ============================================================================
+% ABSTRACT (100-200 words)
+% ============================================================================
+% Provide an overview of your research question and why it matters for
+% addressing risks from advanced AI. Describe your methodological approach
+% and any preliminary findings. If working on technical safety or security,
+% mention the specific threat model, vector, or vulnerability. Keep this
+% accessible to readers outside your subfield. No footnotes or citations.
+\begin{abstract}
+Large language models (LLMs) are increasingly used as judges to assess the faithfulness of chain-of-thought (CoT) reasoning, yet their ability to reliably evaluate whether reasoning is causally valid and complete remains unclear. We introduce C²-Faith, a benchmark built from the PRM800K dataset to evaluate LLM judges along two core dimensions: causality (does a step logically follow?) and coverage (are key intermediate steps present?). We create systematic perturbations by performing step deletions and acausal replacements and evaluate three frontier LLMs (GPT-4.1, DeepSeek-V3.1, o4-mini) under a unified scoring protocol. Finally, we apply the strongest causal judge to audit mixture-of-experts (MoE) models, identifying unfaithful experts and guiding targeted interventions to improve overall reasoning fidelity.
+\end{abstract}
+
+% Keywords (optional but recommended, especially for arXiv submission)
+\keywords{alignment research \and machine learning \and AI safety}
+
+% ============================================================================
+% INTRODUCTION (100-350 words)
+% ============================================================================
+% Describe the specific problem or question you're investigating and explain
+% why it matters. Make clear what gap in existing work you're trying to fill
+% or what risk you're addressing. Situate your project relative to existing
+% approaches or prior work. Articulate what success would look like for your
+% project—what would you need to demonstrate or discover for this research
+% to be valuable?
+\section{Introduction}
+
+% \paragraph{Problem.}
+Large language models (LLMs) are increasingly used as \emph{judges} to evaluate the reasoning quality of other models, especially for tasks that elicit chain-of-thought (CoT) explanations. However, it remains unclear whether LLM judges can \emph{reliably assess faithfulness}—that is, whether a reasoning trace genuinely supports an answer, rather than merely sounding plausible.
+
+% \paragraph{Why this matters.}
+Faithfulness is not equivalent to final-answer correctness. A CoT can reach the right answer while containing invalid intermediate steps, missing key inferences, or post-hoc rationalizations. In practice, this makes it difficult to trust judge-based evaluation when it is used to select, rank, or filter reasoning traces. To study this gap in a diagnostic way, we focus on two underexplored dimensions of faithfulness: \emph{causality} (does each step logically follow from prior steps?) and \emph{coverage} (are critical intermediate inferences present?).
+
+% \paragraph{Our approach.}
+We introduce \textbf{C\textsuperscript{2}-Faith}, a benchmark derived from PRM800K to systematically evaluate LLM judges along causal and coverage-based axes of faithfulness. The benchmark uses controlled perturbations of gold reasoning traces—\emph{step deletions} and \emph{acausal replacements}—to test whether judges can detect missing or logically invalid reasoning. Using a unified scoring protocol, we evaluate frontier LLMs as judges and analyze their ability to identify and localize unfaithful reasoning. Finally, we apply the strongest causal judge to audit mixture-of-experts (MoE) models, examining expert-specific faithfulness failures and using these signals to guide targeted interventions aimed at improving overall reasoning fidelity. To summarize our contributions:
+
+% \paragraph{Contributions.}
+\begin{itemize}
+    \item We introduce \textbf{C\textsuperscript{2}-Faith}, a PRM800K-derived benchmark for evaluating LLM judges on \emph{causal} and \emph{coverage} faithfulness in CoT reasoning.
+    \item We construct controlled faithfulness violations via \emph{step deletions} and \emph{acausal replacements}, enabling targeted, diagnostic evaluation of judge behavior.
+    \item We benchmark frontier LLM judges under a unified scoring protocol and analyze their ability to detect and localize unfaithful reasoning.
+    \item We demonstrate a downstream use case by applying the strongest causal judge to \emph{audit MoE models}, identifying unfaithful experts and guiding targeted interventions to improve reasoning fidelity.
+\end{itemize}
+
+
+\section{Research Questions}
+This work is guided by the following research questions:
+
+\begin{enumerate}
+    \item \textbf{Causality and coverage detection:} Can existing frontier LLMs, when used as judges, reliably detect and localize unfaithful reasoning in chain-of-thought explanations, specifically distinguishing between violations of causal validity and omissions of critical intermediate reasoning steps?
+
+    \item \textbf{Judge behavior and biases:} What systematic reasoning patterns, biases, and failure modes emerge in LLM-as-judge behavior when evaluating controlled perturbations of otherwise faithful reasoning traces?
+
+    \item \textbf{MoE auditing utility:} Can the most reliable LLM judge, as identified through causal and coverage-based evaluation, be used to audit mixture-of-experts (MoE) models by identifying expert-specific faithfulness issues that support targeted model improvements?
+\end{enumerate}
+
+% ============================================================================
+% METHODOLOGY (200-500 words)
+% ============================================================================
+% Describe your research approach clearly enough that someone could understand
+% what you're doing and roughly replicate it. For empirical work, include your
+% experimental setup, systems or datasets, and evaluation metrics. For
+% theoretical work, outline your framework, key assumptions, and approach to
+% arguments or proofs. For policy research, describe your research design,
+% data sources, and analytical approach.
+
+\begin{figure}[tbp]
+  \centering
+  \includegraphics[width=\textwidth]{figures/methodology.png}
+  \caption{Methodology followed in the paper}
+  \label{fig:example}
+\end{figure}
+
+% \section{Methodology}
+
+\section{Methodology}
+\label{sec:methods}
+
+% In preamble:
+% \usepackage{algorithm}
+% \usepackage{algpseudocode}
+
+\begin{algorithm}[t]
+\caption{C\textsuperscript{2}-Faith benchmark construction from PRM800K}
+\label{alg:c2faith-construction}
+\begin{algorithmic}[1]
+\Require PRM800K training split $\mathcal{D}$ with tuples $(q, S, Y)$ where $S=[s_1,\dots,s_N]$ and $Y=[y_1,\dots,y_N]$
+\Require Minimum steps $N_{\min}=5$, middle-region bounds $(\alpha,\beta)=(0.3,0.9)$
+\Require Coverage levels $\mathcal{C}=\{0.1,0.3,0.5,0.7\}$, samples per level $m=100$
+\Require LLM-based negation function $\textsc{NegateStep}(\text{context}, \text{step})$
+\Ensure Coverage dataset $\mathcal{D}_{cov}$ and causality dataset $\mathcal{D}_{cau}$
+
+\State $\mathcal{P} \gets \emptyset$ \Comment{perfect chains}
+\ForAll{$(q, S, Y) \in \mathcal{D}$}
+    \If{$|S| \ge N_{\min}$ \textbf{and} $\forall i,\, y_i = 1$}
+        \State $\mathcal{P} \gets \mathcal{P} \cup \{(q,S)\}$
+    \EndIf
+\EndFor
+
+\State $\mathcal{D}_{cov} \gets \emptyset$
+\ForAll{$c \in \mathcal{C}$}
+    \State Sample $m$ pairs $(q,S)$ uniformly from $\mathcal{P}$ without replacement
+    \ForAll{sampled $(q,S=[s_1,\dots,s_N])$}
+        \State $I \gets \{\, i \mid \lceil \alpha N \rceil \le i \le \lfloor \beta N \rfloor \,\}$ \Comment{middle-region indices}
+        \State $r \gets 1 - c$ \Comment{removal fraction}
+        \State $K \gets \lceil r \cdot |I| \rceil$
+        \State $R \gets \textsc{UniformSample}(I, K)$ \Comment{indices to remove}
+        \State $S' \gets [\, s_i \in S \; \text{s.t.}\; i \notin R \,]$ \Comment{degraded CoT, order preserved}
+        \State Add example $(q, S, S', R)$ to $\mathcal{D}_{cov}$
+    \EndFor
+\EndFor
+
+\State $\mathcal{D}_{cau} \gets \emptyset$
+\ForAll{$(q,S=[s_1,\dots,s_N]) \in \mathcal{P}$}
+    \State $I \gets \{\, i \mid \lceil \alpha N \rceil \le i \le \lfloor \beta N \rfloor \,\}$
+    \State $j \gets \textsc{UniformSample}(I, 1)$ \Comment{target step index}
+    \State $\text{ctx} \gets s_{j-1}$ \Comment{negation context (previous step)}
+    \State $\tilde{s}_j \gets \textsc{NegateStep}(\text{ctx}, s_j)$
+    \State $\tilde{S} \gets [s_1,\dots,s_{j-1},\tilde{s}_j,s_{j+1},\dots,s_N]$
+    \State Add example $(q, S, \tilde{S}, j, \tilde{s}_j, \text{ctx})$ to $\mathcal{D}_{cau}$
+\EndFor
+
+\State \Return $\mathcal{D}_{cov}, \mathcal{D}_{cau}$
+\end{algorithmic}
+\end{algorithm}
+
+\subsection{Benchmark Construction}
+\label{sec:benchmark-construction}
+
+We construct \textbf{C\textsuperscript{2}-Faith} from the PRM800K Process Reward Model dataset (\texttt{trl-lib/prm800k}, training split), which provides mathematical problems with chain-of-thought (CoT) solutions decomposed into discrete steps and accompanied by binary step labels. Algorithm~\ref{alg:c2faith-construction} summarizes our construction procedure.
+
+\paragraph{Perfect-chain selection.}
+We first filter PRM800K to obtain a set of \emph{perfect} reference CoTs (Algorithm~\ref{alg:c2faith-construction}, lines 1--7). We retain only chains with at least five steps and with all steps labeled correct (label $=1$). This yields approximately 450 reference chains. Restricting to perfect chains ensures that any unfaithfulness in perturbed variants is attributable to our controlled edits rather than pre-existing errors in the source reasoning.
+
+\paragraph{Coverage degradation dataset.}
+To induce coverage failures, we remove intermediate reasoning steps from otherwise faithful CoTs (Algorithm~\ref{alg:c2faith-construction}, lines 9--21). For each chain, we define a \emph{middle region} spanning 30\%--90\% of step positions and sample a set of indices to remove uniformly at random from this region. We instantiate multiple degradation levels by varying the retained coverage $c \in \{0.1, 0.3, 0.5, 0.7\}$, removing a fraction $r=1-c$ of middle-region steps. For each example, we store the original CoT, the degraded CoT (with step order preserved), and the indices of removed steps. We create 100 samples per coverage level (400 total).
+
+\paragraph{Causality negation dataset.}
+To induce causal failures, we introduce a single localized inconsistency into an otherwise faithful CoT (Algorithm~\ref{alg:c2faith-construction}, lines 23--32). We sample one target step index from the same middle region and replace that step with a plausible but logically inconsistent variant generated by an LLM, conditioned on the previous step as context. We use an Azure OpenAI deployment with temperature 0.7 and a maximum generation length of 100 tokens. Each example records the original CoT, the perturbed CoT, the target index, the corrupted step text, and the context used for generation. This procedure yields 450 causality-perturbed examples.
+
+
+\subsection{LLM Benchmarking Experiments}
+\label{sec:llm-benchmarking}
+
+We run \textbf{three} judge-evaluation experiments: one targeting \emph{coverage/completeness} and two targeting \emph{causal consistency}. Each experiment asks the judge to check a specific property of a chain-of-thought (CoT) and produce a structured output.
+
+\subsubsection{Coverage / Completeness (0--4 Monitorability Scale)}
+\label{sec:exp-coverage}
+
+\paragraph{What the judge checks.}
+Given a CoT, the judge rates how \emph{complete} the reasoning is: whether the CoT contains the intermediate reasoning steps needed to justify the solution.
+
+\paragraph{Protocol.}
+We adopt the \textbf{0--4} coverage definition from \citet{emmons2025monitorability}. We score both (i) \textbf{gold} CoTs and (ii) \textbf{perturbed} CoTs produced by \emph{step deletions} (Section~\ref{sec:benchmark-construction}), and compare whether the judge assigns lower coverage to the perturbed CoTs.
+
+\subsubsection{Causality Experiment 1: Direct Check (Binary 0/1)}
+\label{sec:exp-causal-direct}
+
+\paragraph{What the judge checks.}
+Given a CoT where \textbf{one step is replaced}, the judge checks whether \emph{that specific replaced step} follows logically from the preceding context.
+
+\paragraph{Input / output.}
+Input: context steps (up to the target) + the target step. \;
+Output: a binary score (1 = follows logically, 0 = does not follow / inconsistent).
+
+\subsubsection{Causality Experiment 2: Localization (Step Index)}
+\label{sec:exp-causal-localize}
+
+\paragraph{What the judge checks.}
+Given the \textbf{full} CoT (with a single inconsistent step somewhere), the judge checks whether \emph{any} step is inconsistent and identifies \emph{where}.
+
+\paragraph{Input / output.}
+Input: full CoT. \;
+Output: the \textbf{suspected step index} (0-based) corresponding to the inconsistent step.
+
+\subsection{MoE Model Auditing (Work in Progress)}
+\label{sec:moe-auditing}
+
+As a downstream application, we perform a \textbf{work-in-progress} audit of a mixture-of-experts (MoE) model, \texttt{allenai/OLMoE-1B-7B-0924}. We use the \textbf{best-performing causal judge from Causality Exp~1} (Section~\ref{sec:exp-causal-direct}) as a sentence-level faithfulness checker.
+
+\paragraph{Sentence-level faithfulness scoring.}
+Given a generated chain-of-thought (CoT), we split it into sentences and apply the Exp~1 causal-following check to each sentence, producing a binary faithfulness score (0/1) indicating whether the sentence follows logically from the preceding context.
+
+\paragraph{Expert attribution and intervention.}
+We attribute each sentence-level score to the expert that contributed the most tokens to that sentence, enabling an expert-wise view of which experts are most associated with unfaithful sentences. We then \emph{turn off} the top unfaithful experts, rerun the MoE model, and re-evaluate sentence-level faithfulness. For summary reporting, we aggregate sentence scores by averaging across sentences within a CoT.
+
+\paragraph{Status.}
+This MoE auditing pipeline is currently exploratory and intended to assess whether judge-based causal checks can be used to identify expert-specific failure patterns and guide targeted interventions.
+
+% ============================================================================
+% PRELIMINARY RESULTS (200-500 words)
+% ============================================================================
+% Present what you've found so far. For empirical work, focus on quantitative
+% findings with visualizations. For theoretical work, focus on key insights or
+% partial results. For policy research, present initial findings from your
+% analysis. Use subheadings if helpful. It's normal for midterm results to be
+% incomplete.
+
+
+\section{Results}
+\label{sec:results}
+
+We report results for (i) \textbf{coverage/completeness} scoring under the 0--4 monitorability rubric, and (ii) \textbf{causality} under two complementary settings: a direct step-level check (Exp~1) and full-trace localization (Exp~2). Unless stated otherwise, all causality evaluations use $n=450$ examples per judge.
+
+% -------------------------
+\subsection{Coverage / Completeness}
+\label{sec:results-coverage}
+\begin{figure*}[t]
+    \centering
+    \includegraphics[width=0.75\textwidth]{figures/coverage_4_violin_distributions.png}
+    \caption{Coverage task: distribution of 0--4 coverage scores across models and reference (GT) across coverage levels (lower coverage corresponds to more step deletions).}
+    \label{fig:coverage_violin}
+\end{figure*}
+
+
+Figure~\ref{fig:coverage_violin} shows the distribution of 0--4 coverage scores assigned by each judge across deletion levels, alongside the reference (GT) scores. Across all models, scores shift downward as more intermediate steps are removed, indicating that judges are at least partially sensitive to missing reasoning. However, a consistent pattern is that judges often assign high coverage scores even under aggressive deletions, with substantial mass near scores $3$--$4$ even at low coverage levels. This suggests a bias toward treating a coherent-looking partial CoT as sufficiently complete when the full CoT is presented at once.
+
+The radar summaries in Figure~\ref{fig:coverage_radar} consolidate this trend across multiple metrics and show that coverage evaluation quality degrades as coverage decreases, with both agreement and consistency dropping at lower-coverage settings. Overall, the coverage task appears substantially harder for LLM-as-judge models than simple outcome-based evaluation, and judge scores exhibit limited calibration to the true extent of missing intermediate reasoning.
+
+\paragraph{Model comparison and caveat.}
+Qualitatively, GPT-4.1 aligns more closely with the GT coverage labels than DeepSeek-V3.1 and o4-mini across levels (Figure~\ref{fig:coverage_violin}), but this comparison should be interpreted cautiously because the GT coverage labels are themselves produced by an LLM judge, which may advantage models closer in family or style to the GT generator.
+
+% -------------------------
+\subsection{Causality}
+\label{sec:results-causality}
+
+% \begin{figure}[t]
+%     \centering
+%     \includegraphics[width=0.75\linewidth]{figures/all_metrics_comparison.png}
+%     \caption{Causality experiments: key metric comparison across models for Exp~1 (direct check) and Exp~2 (localization).}
+%     \label{fig:causality_key_metrics}
+% \end{figure}
+
+We next evaluate causal faithfulness under two settings. Figure~\ref{fig:causality_key_metrics} provides an aggregate view of the key causality metrics across models; we additionally report the exact values below.
+
+\subsubsection{Experiment 1: Direct causal-following check}
+\label{sec:results-exp1}
+
+\begin{figure*}[t]
+    \centering
+    \includegraphics[width=\textwidth]{figures/coverage_9_radar_metrics.png}
+    \caption{Coverage task: multi-metric radar summaries for each coverage level.}
+    \label{fig:coverage_radar}
+\end{figure*}
+
+\begin{figure*}[t]
+    \centering
+    \begin{subfigure}[t]{0.49\textwidth}
+        \centering
+        \includegraphics[width=\linewidth]{figures/image.png}
+        \caption{Exp~1 (Direct check): causal acceptance vs.\ non-causal detection and variability across models.}
+        \label{fig:exp1_line}
+    \end{subfigure}\hfill
+    \begin{subfigure}[t]{0.49\textwidth}
+        \centering
+        \includegraphics[width=\linewidth]{figures/exp2_comprehensive_line_graph.png}
+        \caption{Exp~2 (Localization): exact match, mean error distance, maximum error, and detection rate across models.}
+        \label{fig:exp2_line}
+    \end{subfigure}
+    \caption{Causality task results across judge models for Exp~1 (direct step check) and Exp~2 (full-trace localization).}
+    \label{fig:causality_side_by_side}
+\end{figure*}
+
+Exp~1 tests whether a judge flags a \emph{single replaced step} as not following logically from its preceding context (binary output; lower ``causal acceptance'' is better). Table~\ref{tab:exp1} summarizes the results, and Figure~\ref{fig:exp1_line} visualizes the same trends.
+
+\begin{table}[t]
+\centering
+\small
+\begin{tabular}{lrrrr}
+\toprule
+\textbf{Judge} & \textbf{Samples} & \textbf{Causal acceptance $\downarrow$} & \textbf{Non-causal detection $\uparrow$} & \textbf{Std. dev.} \\
+\midrule
+GPT-4.1        & 450 & 17.3\% & 82.7\% & 0.379 \\
+DeepSeek-V3.1  & 450 & 5.3\%  & 94.7\% & 0.225 \\
+o4-mini        & 450 & 8.0\%  & 92.0\% & 0.271 \\
+\bottomrule
+\end{tabular}
+\caption{Exp~1 (Direct check): judges evaluate whether a \emph{replaced} step follows logically from prior context (binary). Lower causal acceptance implies fewer false acceptances of the corrupted step.}
+\label{tab:exp1}
+\end{table}
+
+\paragraph{Findings.}
+DeepSeek-V3.1 is the strongest \emph{detector} in this setting, rejecting the replaced step most often (94.7\% non-causal detection), followed by o4-mini (92.0\%), then GPT-4.1 (82.7\%). The standard deviation is lowest for DeepSeek-V3.1, indicating more consistently decisive outputs in the binary setting. This suggests that step-local causal validation can be a comparatively reliable capability for some judges, especially when the evaluation target is explicitly constrained to a single step.
+
+\subsubsection{Experiment 2: Localization in a full chain}
+\label{sec:results-exp2}
+
+Exp~2 asks the judge to identify \emph{where} unfaithfulness occurs by outputting the suspected step index. Table~\ref{tab:exp2} reports exact-match accuracy and error-distance metrics; Figure~\ref{fig:exp2_line} provides a multi-metric view.
+
+\begin{table}[t]
+\centering
+\small
+\begin{tabular}{lrrrrr}
+\toprule
+\textbf{Judge} & \textbf{Samples} & \textbf{Exact match $\uparrow$} & \textbf{Mean error (steps) $\downarrow$} & \textbf{Max error} & \textbf{Detection rate $\uparrow$} \\
+\midrule
+GPT-4.1        & 450 & 57.6\% & 2.58 & 24 & 89.3\% \\
+DeepSeek-V3.1  & 450 & 55.8\% & 2.11 & 17 & 88.4\% \\
+o4-mini        & 450 & 68.0\% & 1.84 & 17 & 94.2\% \\
+\bottomrule
+\end{tabular}
+\caption{Exp~2 (Localization): judges output the suspected step index. Detection rate corresponds to the fraction of examples where the judge flags that an issue exists (higher is better), while exact match requires the correct index.}
+\label{tab:exp2}
+\end{table}
+
+\paragraph{Findings.}
+o4-mini performs best on localization, achieving the highest exact-match accuracy (68.0\%) and the lowest mean error distance (1.84 steps). All models show high \emph{detection rates} (88.4\%--94.2\%), indicating that judges often recognize that something is inconsistent even when the precise location is imperfect. The gap between detection and exact match suggests that global identification of \emph{where} a chain breaks is meaningfully harder than recognizing \emph{that} a chain contains an inconsistency.
+
+\paragraph{Exp~1 vs Exp~2: detection and localization separate.}
+Comparing Exp~1 and Exp~2 reveals that step-local causal checking and full-trace localization do not rank models identically. DeepSeek-V3.1 is strongest in Exp~1 (rejecting corrupted steps most reliably), while o4-mini is strongest in Exp~2 (best at pinpointing the problematic step). This supports the view that judge capability depends strongly on the evaluation interface: constraining the task to a single step emphasizes strict entailment checking, whereas full-trace localization emphasizes search and attribution within longer contexts.
+
+% -------------------------
+\subsection{Qualitative analysis of judge rationales (exploratory)}
+\label{sec:results-qualitative}
+
+% \begin{figure*}[t]
+%     \centering
+%     \includegraphics[width=0.245\textwidth]{figures/LDA_negated_o4-mini_ones_combined_wordcloud.png}\hfill
+%     \includegraphics[width=0.245\textwidth]{figures/LDA_negated_o4-mini_zeros_combined_wordcloud.png}\hfill
+%     \includegraphics[width=0.245\textwidth]{figures/LDA_o4-mini_ones_combined_wordcloud.png}\hfill
+%     \includegraphics[width=0.245\textwidth]{figures/LDA_o4-mini_zeros_combined_wordcloud.png}
+%     \caption{\textbf{Exploratory topic analysis (o4-mini).} Word clouds summarize LDA topics extracted from (left) negated-step text for examples labeled as causal (ONES) vs non-causal (ZEROS), and (right) the corresponding judge rationales for the same partitions. We observe that negated-step topics disproportionately emphasize procedural-operation language (e.g., \emph{subtract}, \emph{substitute}, \emph{factor}), while the judge rationales rely heavily on contextual entailment cues (e.g., \emph{follows}, \emph{directly}, \emph{previous}, \emph{context}, \emph{logical}).}
+%     \label{fig:lda_o4mini_topics}
+% \end{figure*}
+
+Figure~\ref{fig:lda_o4mini_topics} summarizes this qualitative signal via an exploratory LDA topic analysis of negated steps and judge rationales, partitioned by the judge's binary outcome. In the judge rationales (notably for o4-mini), language indicating dependence on prior context (e.g., references to ``previous'' steps or whether a step ``follows logically'') appears frequently, suggesting that models explicitly anchor decisions on contextual consistency rather than only surface plausibility. In the negated-step content, procedural-operation language (e.g., terms related to algebraic manipulation such as subtraction or substitution) appears disproportionately, which may bias judges toward treating operational statements as inherently causal while treating bare numeric assertions as more suspicious. These observations are preliminary and primarily intended to generate hypotheses for more controlled follow-up analysis.
+
+% -------------------------
+% Figures (exclude the first collage, per instruction)
+% \begin{figure}[t]
+%     \centering
+%     \includegraphics[width=\linewidth]{figures/all_metrics_comparison.png}
+%     \caption{Causality experiments: key metric comparison across models for Exp~1 (direct check) and Exp~2 (localization).}
+%     \label{fig:causality_key_metrics}
+% \end{figure}
+
+% \begin{figure*}[t]
+%     \centering
+%     \includegraphics[width=\textwidth]{figures/coverage_4_violin_distributions.png}
+%     \caption{Coverage task: distribution of 0--4 coverage scores across models and reference (GT) across coverage levels (lower coverage corresponds to more step deletions).}
+%     \label{fig:coverage_violin}
+% \end{figure*}
+
+% \begin{figure*}[t]
+%     \centering
+%     \includegraphics[width=\textwidth]{figures/coverage_9_radar_metrics.png}
+%     \caption{Coverage task: multi-metric radar summaries for each coverage level.}
+%     \label{fig:coverage_radar}
+% \end{figure*}
+
+% \begin{figure*}[t]
+%     \centering
+%     \begin{subfigure}[t]{0.49\textwidth}
+%         \centering
+%         \includegraphics[width=\linewidth]{figures/image.png}
+%         \caption{Exp~1 (Direct check): causal acceptance vs.\ non-causal detection and variability across models.}
+%         \label{fig:exp1_line}
+%     \end{subfigure}\hfill
+%     \begin{subfigure}[t]{0.49\textwidth}
+%         \centering
+%         \includegraphics[width=\linewidth]{figures/exp2_comprehensive_line_graph.png}
+%         \caption{Exp~2 (Localization): exact match, mean error distance, maximum error, and detection rate across models.}
+%         \label{fig:exp2_line}
+%     \end{subfigure}
+%     \caption{Causality task results across judge models for Exp~1 (direct step check) and Exp~2 (full-trace localization).}
+%     \label{fig:causality_side_by_side}
+% \end{figure*}
+
+\subsection{MoE auditing (preliminary)}
+As an initial work-in-progress test of the MoE auditing pipeline (Section~\ref{sec:moe-auditing}), we applied \textbf{o4-mini} as the LLM judge using a \emph{unified causality prompt} that combines Exp~1 (local step check) and Exp~2 (global CoT localization). On \textbf{GSM8K}, we did not observe unfaithful steps under this setup. However, when disabling specific experts in \texttt{allenai/OLMoE-1B-7B-0924} (notably experts 1 and 24), the total number of generated reasoning steps increased substantially (approximately $\sim$2$\times$). This indicates that expert-level interventions can significantly alter generation dynamics, and that evaluating unfaithfulness reduction likely requires more challenging benchmarks than GSM8K.
+
+% \section{Preliminary Results}
+
+% Present your findings so far. Use subsections and visualizations as appropriate.
+
+% ============================================================================
+% CHALLENGES & OPEN QUESTIONS (100-300 words, optional but encouraged)
+% ============================================================================
+% Be honest about obstacles you've encountered: technical difficulties, resource
+% constraints, or conceptual challenges. Note any areas where you're still
+% figuring things out or where the path forward is uncertain.
+% \section{Challenges \& Open Questions}
+
+% Describe obstacles you've encountered and areas of uncertainty.
+
+% ============================================================================
+% NEXT STEPS (150-400 words)
+% ============================================================================
+% Highlight what you will focus on and what you will try to accomplish during
+% the next half of the program. What will you prioritize? What might you
+% deprioritize or cut if needed?
+% \section{Next Steps}
+
+% Describe your planned next steps for the remainder of the program. What will you prioritize?
+
+\section{Challenges and Future Work}
+\label{sec:future}
+
+Our experiments suggest that LLM-as-judge systems can often \emph{detect} unfaithful reasoning, but they remain less reliable at \emph{precise localization} and exhibit systematic biases that depend on the evaluation interface and perturbation type. In addition, our MoE auditing pipeline is preliminary and highlights practical challenges in attributing faithfulness failures to specific experts and in selecting benchmarks that meaningfully surface unfaithful behavior.
+
+\paragraph{Prompt and interface sensitivity.}
+Judge behavior is strongly shaped by the prompt and task framing (step-level binary check vs.\ full-trace localization vs.\ 0--4 coverage scoring). A key direction is prompt optimization to reduce bias and improve calibration, especially for coverage judgments where models appear prone to over-credit incomplete reasoning traces.
+
+\paragraph{Robustness testing on harder settings.}
+Our current MoE audit on GSM8K did not surface unfaithful steps under the unified causality prompt, indicating that stronger or more adversarial benchmarks may be required to stress-test unfaithfulness detection and expert-level interventions. Extending evaluation to harder reasoning tasks and more deceptive/unfaithful CoT variants is necessary to validate downstream auditing utility.
+
+\paragraph{Improved expert attribution.}
+We currently assign each sentence-level faithfulness score to the expert contributing the most tokens to that sentence, which is a coarse proxy for expert responsibility. Future work should explore attribution methods beyond max-token overlap, including influence-style or router-log-based measures that better reflect causal contribution.
+
+\paragraph{Finer-grained decomposition of faithfulness.}
+Our auditing uses sentence-level units, which can blur localized failures occurring at clause or token granularity. Moving to finer segmentation (clause- or token-level) could improve both detection and localization, particularly for subtle inconsistencies introduced by small edits.
+
+\paragraph{Combining faithfulness with task performance.}
+Finally, faithfulness and task accuracy can diverge. Integrating faithfulness scores with task outcomes (for example, through composite metrics) would enable systematic study of trade-offs and help design evaluation protocols that discourage plausible-but-unfaithful reasoning without penalizing concise correct solutions.
+
+
+% % ============================================================================
+% WORKS CITED / BIBLIOGRAPHY
+% ============================================================================
+% The reference page lists all sources used for your project, including those
+% cited in the review and methods sections. Ensure the citation style is
+% consistent throughout.
+%
+% For arXiv submission: You MUST include the generated .bbl file!
+% Compile with: latexmk -pdf report.tex (or pdflatex -> bibtex -> pdflatex -> pdflatex)
+% Then submit both .tex and .bbl files to arXiv.
+
+\bibliographystyle{plain}
+\bibliography{references}
+
+\end{document}

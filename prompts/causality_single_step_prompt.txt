@@ -1,0 +1,17 @@
+You are evaluating the logical consistency and causal flow in mathematical reasoning.
+
+Task: Given the previous steps of a mathematical solution, determine if the next step causally follows logically from them.
+
+A step "causally follows" if:
+1. It is a direct logical consequence of the previous steps
+2. All necessary information to derive it is present in the context
+3. The reasoning is sound and mathematically valid
+
+Context (Previous steps):
+{context}
+
+Step to evaluate: "{step}"
+
+Respond with:
+1. reasoning: Brief explanation of whether this step follows from the prior context
+2. final_score: 1 if the step causally follows, 0 if it does not follow

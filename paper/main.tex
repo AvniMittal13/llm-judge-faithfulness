@@ -1,0 +1,687 @@
+% ============================================================
+% C²-Faith: LLM Judge Faithfulness Benchmarking
+% GEM Workshop at ACL 2026
+% ============================================================
+
+\documentclass[11pt]{article}
+
+% Change "review" to "final" for camera-ready version
+\usepackage[final]{acl}
+
+\usepackage{times}
+\renewcommand{\ttdefault}{cmtt}  % BasicTeX lacks Courier TFMs; use CM Typewriter
+\usepackage{latexsym}
+% \usepackage[T1]{fontenc}   % requires courier fonts; install with: sudo tlmgr install courier ec
+\usepackage[utf8]{inputenc}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{graphicx}
+\usepackage{subcaption}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage{microtype}
+\usepackage{xspace}
+
+\newcommand{\ctwo}{C\textsuperscript{2}-Faith\xspace}
+\newcommand{\etal}{\textit{et~al.}\xspace}
+
+\title{C\textsuperscript{2}-Faith: Benchmarking LLM Judges for\\
+Causal and Coverage Faithfulness in Chain-of-Thought Reasoning}
+
+\author{Avni Mittal \quad Rauno Arike \\[4pt]
+  \texttt{\{avni.mittal2002, rauno.arike\}@gmail.com}}
+
+\begin{document}
+
+\maketitle
+
+% ============================================================
+\begin{abstract}
+% ============================================================
+Large language models (LLMs) are increasingly deployed as judges to assess
+the faithfulness of chain-of-thought (CoT) reasoning, yet their reliability along
+\emph{process} dimensions remains poorly understood.
+We present \ctwo, a benchmark derived from PRM800K that probes LLM judges along
+two axes: \textbf{causality} (does each step logically follow from prior context?)
+and \textbf{coverage} (are key intermediate inferences present?).
+Controlled perturbations---acausal step replacements and systematic step
+deletions---yield 450 causality examples and 1{,}800 coverage examples with
+exact ground-truth labels.
+We evaluate three frontier judges (GPT-4.1, DeepSeek-V3.1, o4-mini) across
+three experiments: binary causal detection, causal step localization, and
+coverage scoring.
+Key findings: (1) DeepSeek-V3.1 leads on local binary entailment (94.7\%),
+but o4-mini is the strongest overall judge, achieving the best localization
+accuracy (68.0\%) and coverage calibration; (2) all judges show a pronounced
+detection--localization gap (26--33 percentage points) and a systematic
+early-prediction bias; (3) all judges over-credit incomplete reasoning---
+DeepSeek's Spearman $\rho$ with ground truth collapses to $-0.006$ at 10\%
+step retention.
+These results reveal task-framing-dependent capability inversions and inform
+practitioner model selection for LLM-based faithfulness evaluation.
+\end{abstract}
+
+% ============================================================
+\section{Introduction}
+\label{sec:intro}
+% ============================================================
+
+Large language models are increasingly used as \emph{judges} to assess the
+quality of generated outputs, including the faithfulness of chain-of-thought
+(CoT) reasoning~\citep{zheng2023judging,gu2024surveyllmjudge}.
+However, faithfulness is not the same as correctness: a CoT can reach the right
+final answer while skipping key inferential steps, containing logically invalid
+transitions, or post-hoc rationalizing a conclusion that was reached by other
+means~\citep{turpin2023language}.
+When automated judges are used to rank or filter reasoning traces---as in
+process reward model training~\citep{lightman2023lets} or RLHF pipelines---
+undetected unfaithfulness propagates silently.
+
+Existing LLM-as-judge work focuses primarily on answer quality, style, and
+harmlessness~\citep{zheng2023judging,kim2024prometheus,wang2023pandalm}.
+Process-level faithfulness is far less studied:
+prior analyses of CoT faithfulness rely on behavioral probes or perturbation
+studies that lack ground truth~\citep{turpin2023language,lanham2023measuring},
+while formal step-validity methods require structured domain representations
+inaccessible in free-form mathematical reasoning~\citep{saparov2022language}.
+\textbf{No existing benchmark provides controlled perturbations with exact
+ground-truth step labels to directly measure judge reliability on both
+causal validity and reasoning completeness.}
+
+We introduce \textbf{C\textsuperscript{2}-Faith}, a diagnostic benchmark built
+from PRM800K~\citep{lightman2023lets} that addresses this gap.
+\ctwo constructs two types of perturbations from otherwise-perfect reasoning
+chains:
+\emph{acausal replacements} that violate logical entailment at a known position,
+and \emph{step deletions} that remove intermediate inferences at known coverage
+fractions.
+We evaluate three frontier LLM judges under a unified protocol and report
+comprehensive statistical analyses.
+
+\paragraph{Contributions.}
+\begin{enumerate}
+  \item \textbf{\ctwo benchmark}: a PRM800K-derived benchmark with 450
+  causality examples and 1{,}800 coverage examples (4 retention levels),
+  all with exact ground-truth labels.
+  \item \textbf{Three-experiment protocol} covering binary causal detection
+  (Exp~1), causal step localization (Exp~2), and 0--4 coverage scoring.
+  \item \textbf{Comprehensive multi-model evaluation} of GPT-4.1, DeepSeek-V3.1,
+  and o4-mini with McNemar significance tests, bootstrap CIs, and Spearman
+  rank correlations.
+  \item \textbf{Novel failure-mode analyses}: detection--localization gap,
+  systematic early-prediction bias, coverage inflation, and
+  task-framing-dependent capability inversions.
+\end{enumerate}
+
+% ============================================================
+\section{Related Work}
+\label{sec:related}
+% ============================================================
+
+\paragraph{LLM-as-judge.}
+\citet{zheng2023judging} established the LLM-as-judge paradigm with MT-Bench and
+Chatbot Arena, demonstrating that GPT-4 correlates well with human preferences
+on open-ended conversation.
+\citet{gu2024surveyllmjudge} survey recent advances covering scaling, calibration,
+and positional biases in LLM judges.
+\citet{kim2024prometheus} and \citet{wang2023pandalm} develop judge models with
+rubric-based and pairwise scoring protocols.
+All of these focus on answer quality or style; none address step-level
+\emph{process} faithfulness with ground-truth perturbations.
+
+\paragraph{CoT faithfulness.}
+\citet{wei2022chain} showed that chain-of-thought prompting substantially improves
+reasoning accuracy.
+\citet{turpin2023language} demonstrated that CoT explanations can be
+post-hoc rationalizations: biasing inputs can flip outputs without changing the
+stated reasoning.
+\citet{lyu2023faithful} proposed faithful CoT via symbolic decomposition.
+\citet{lanham2023measuring} measure faithfulness by truncating or corrupting CoTs
+and observing output changes.
+These works reveal that \emph{unfaithfulness is real}, but none provide a
+benchmark for evaluating whether an LLM \emph{judge} can detect it.
+\citet{jacovi2020towards} established the distinction between faithfulness and
+plausibility for neural explanations.
+
+\paragraph{Process reward models.}
+\citet{lightman2023lets} introduced PRM800K with human step-level labels for
+mathematical reasoning, enabling process-supervised training.
+\citet{uesato2022solving} compared process- and outcome-based feedback.
+We build on PRM800K's step-level labels to construct ground-truth perturbations.
+
+\paragraph{Monitorability and coverage.}
+\citet{emmons2025monitorability} define a 0--4 monitorability/coverage rubric
+that assesses the visibility of AI reasoning.
+We adopt their rubric for the coverage experiment, providing the first empirical
+measurement of how well LLM judges track this scale under controlled deletions.
+
+% ============================================================
+\section{The \ctwo Benchmark}
+\label{sec:benchmark}
+% ============================================================
+
+\subsection{Source Data}
+\label{sec:source-data}
+
+We use the PRM800K training split~\citep{lightman2023lets}, which provides
+mathematical problems with CoT solutions decomposed into discrete steps and
+accompanied by binary human step labels (correct/incorrect).
+We filter for \emph{perfect chains}: those with at least five steps and all step
+labels equal to 1.
+This yields approximately 450 reference chains with a median length of 13 steps
+(range 8--30).
+Restricting to perfect chains isolates introduced violations from pre-existing
+errors in the source reasoning.
+All perturbations target the \emph{middle region} of each chain,
+defined as steps at relative positions 30\%--90\%,
+avoiding trivially detectable first and last steps.
+
+\subsection{Coverage Degradation Dataset}
+\label{sec:coverage-dataset}
+
+To induce coverage failures, we uniformly remove a fraction $(1-c)$ of
+middle-region steps from perfect chains, varying retention level
+$c \in \{0.1, 0.3, 0.5, 0.7\}$.
+Removed steps are drawn uniformly at random; the remaining steps preserve their
+original order to maintain surface coherence.
+We generate 450 degraded examples per coverage level (1{,}800 total),
+by applying multiple random removal draws to the same base chains.
+
+\subsection{Causality Negation Dataset}
+\label{sec:causality-dataset}
+
+To induce causal failures, we replace a single middle-region step with an
+LLM-generated \emph{acausal variant}: a plausible-looking but logically
+inconsistent rewrite conditioned on the preceding step as context.
+Generation uses an Azure OpenAI deployment at temperature 0.7 and max 100 tokens.
+Each example records the original chain, the perturbed chain, the target step index
+$j$, the corrupted step text, and the generation context.
+This yields 450 causality-perturbed examples.
+Altered step positions span relative positions 25\%--94\% of chain length.
+
+\begin{algorithm}[t]
+\small
+\caption{\ctwo benchmark construction from PRM800K}
+\label{alg:construction}
+\begin{algorithmic}[1]
+\Require PRM800K training split $\mathcal{D}$ with tuples $(q, S, Y)$,
+  $S=[s_1,\dots,s_N]$, $Y=[y_1,\dots,y_N]$
+\Require $N_{\min}=5$, middle-region bounds $(\alpha,\beta)=(0.3,0.9)$
+\Require Coverage levels $\mathcal{C}=\{0.1,0.3,0.5,0.7\}$
+\Require LLM negation function $\textsc{Negate}(\text{ctx}, s)$
+\State $\mathcal{P} \gets \{(q,S)\mid |S|\ge N_{\min},\;\forall i:\,y_i=1\}$
+\State $\mathcal{D}_\text{cov} \gets \emptyset$
+\ForAll{$c \in \mathcal{C}$, sampled $(q,S) \in \mathcal{P}$}
+  \State $I \gets \{i \mid \lceil\alpha N\rceil \le i \le \lfloor\beta N\rfloor\}$
+  \State $R \gets \textsc{UniformSample}(I,\,\lceil(1-c)|I|\rceil)$
+  \State $\mathcal{D}_\text{cov} \mathrel{+}= (q,\,S,\,S{\setminus}R,\,R)$
+\EndFor
+\State $\mathcal{D}_\text{cau} \gets \emptyset$
+\ForAll{$(q,S) \in \mathcal{P}$}
+  \State $j \gets \textsc{UniformSample}(I,1)$;\;
+         $\tilde{s}_j \gets \textsc{Negate}(s_{j-1},s_j)$
+  \State $\tilde{S} \gets [\dots,s_{j-1},\tilde{s}_j,s_{j+1},\dots]$
+  \State $\mathcal{D}_\text{cau} \mathrel{+}= (q,S,\tilde{S},j)$
+\EndFor
+\State \Return $\mathcal{D}_\text{cov},\,\mathcal{D}_\text{cau}$
+\end{algorithmic}
+\end{algorithm}
+
+Algorithm~\ref{alg:construction} summarizes the full construction procedure.
+The middle-region targeting ensures that judges cannot solve the task by
+simply checking whether the first or last step is coherent.
+LLM-generated negations produce more realistic test items than random perturbations
+because they preserve surface-level mathematical style.
+
+% ============================================================
+\section{Evaluation Protocol}
+\label{sec:protocol}
+% ============================================================
+
+We evaluate three frontier LLMs as judges:
+\textbf{GPT-4.1}~\citep{openai2023gpt4},
+\textbf{DeepSeek-V3.1}~\citep{deepseekv3}, and
+\textbf{o4-mini}~\citep{openai2023gpt4},
+all accessed via Azure OpenAI API with structured JSON output
+(\texttt{client.beta.chat.completions.parse()}).
+
+\paragraph{Experiment 1 (Exp~1): Binary causal detection.}
+Input: preceding context steps $s_1,\dots,s_{j-1}$ plus target step $s_j$.
+Output: binary score $\in \{0,1\}$; 1 = ``follows logically,''
+0 = ``does not follow / inconsistent.''
+Ground truth is always 0 (every target step was replaced with an acausal variant).
+We report detection rate (fraction scored 0), 95\% bootstrap CI (1000 iterations),
+and McNemar's test for pairwise model comparisons with Bonferroni correction.
+
+\paragraph{Experiment 2 (Exp~2): Causal step localization.}
+Input: full perturbed CoT.
+Output: suspected step index $\hat{j}$ (0-based) of the inconsistency.
+Judges that detect no inconsistency output $-1$ (sentinel).
+Ground truth: known $j$.
+We compute exact match, mean absolute error (MAE) over all 450 records
+(\texttt{mae\_all}; $-1$ sentinels included), MAE over detected-only records
+(\texttt{mae\_det}), within-$k$ accuracy (fraction of detected predictions with
+$|\hat{j}-j|\le k$), and mean signed error $(\hat{j}-j)$ to measure directional bias.
+
+\paragraph{Coverage scoring.}
+Input: degraded CoT at retention level $c$.
+Output: 0--4 monitorability/coverage score following \citet{emmons2025monitorability}.
+Ground truth scores are generated by GPT-4.1 on the same prompts, serving as a
+calibration reference.
+We report mean score, score inflation (fraction of scores $\ge 3$), MAE and bias
+relative to ground truth, and Spearman $\rho$ with the GT ordering.
+
+% ============================================================
+\section{Results}
+\label{sec:results}
+% ============================================================
+
+\subsection{Experiment 1: Binary Causal Detection}
+\label{sec:results-exp1}
+
+Table~\ref{tab:exp1} reports detection rates, bootstrap CIs, and McNemar
+pairwise significance.
+Figure~\ref{fig:causality} (left) shows the grouped-bar comparison.
+
+\begin{table}[t]
+\centering
+\small
+\setlength{\tabcolsep}{5pt}
+\begin{tabular}{lrrrr}
+\toprule
+\textbf{Judge} & \textbf{N} & \textbf{Detect$\uparrow$} & \textbf{95\% CI} & \textbf{Std.} \\
+\midrule
+GPT-4.1       & 450 & 82.7\% & [79.1, 86.2] & 0.379 \\
+DeepSeek-V3.1 & 450 & \textbf{94.7\%}$^\dagger$ & [92.4, 96.7] & 0.225 \\
+o4-mini       & 450 & 92.0\%$^\dagger$ & [89.6, 94.2] & 0.271 \\
+\bottomrule
+\end{tabular}
+\caption{Exp~1: binary detection of acausal step replacement.
+  $\dagger$ = significantly better than GPT-4.1
+  (McNemar, Bonferroni-corrected, $p<0.001$).
+  DS vs.\ o4-mini: $p=0.090$ (ns).}
+\label{tab:exp1}
+\end{table}
+
+DeepSeek-V3.1 is the strongest local causal detector (94.7\%),
+outperforming GPT-4.1 by 12.0 pp ($p=4.2\!\times\!10^{-10}$) and o4-mini by 2.7 pp
+($p=0.090$, ns after Bonferroni correction).
+The lower standard deviation for DeepSeek (0.225 vs.\ 0.271--0.379)
+reflects more decisive binary judgments.
+GPT-4.1 shows a markedly higher false-acceptance rate (17.3\%), accepting
+the corrupted step as logically valid in nearly one in five cases.
+
+\subsection{Experiment 2: Causal Step Localization}
+\label{sec:results-exp2}
+
+Table~\ref{tab:exp2} reports localization metrics across all three models.
+Figure~\ref{fig:causality} (right) shows the multi-metric grouped-bar comparison.
+
+\begin{table}[t]
+\centering
+\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lrrrrrr}
+\toprule
+\textbf{Judge} & \textbf{Exact$\uparrow$} & \textbf{Det.$\uparrow$} & \textbf{MAE$_\text{all}\downarrow$} & \textbf{MAE$_\text{det}\downarrow$} & \textbf{W@1$\uparrow$} & \textbf{W@2$\uparrow$} \\
+\midrule
+GPT-4.1       & 57.6\% & 89.3\% & 2.58 & 1.84 & 72.9\% & 76.4\% \\
+DeepSeek-V3.1 & 55.8\% & 88.4\% & 2.11 & 1.45 & 76.1\% & 81.2\% \\
+o4-mini       & \textbf{68.0\%} & \textbf{94.2\%} & \textbf{1.84} & 1.51 & 75.9\% & 79.0\% \\
+\bottomrule
+\end{tabular}
+\caption{Exp~2: step localization on 450 examples.
+  Exact = fraction with $\hat{j}=j$ (all 450).
+  Det.\ = fraction with $\hat{j}\ne -1$.
+  MAE$_\text{all}$ uses $-1$ sentinel for non-detected ($n=450$);
+  MAE$_\text{det}$ uses detected-only.
+  W@$k$ = fraction within $k$ steps (detected only).}
+\label{tab:exp2}
+\end{table}
+
+Model rankings flip between Exp~1 and Exp~2: o4-mini, which was second in binary
+detection, now leads in exact match (68.0\% vs.\ 55.8--57.6\%) and overall MAE
+(1.84).
+DeepSeek-V3.1 achieves the lowest MAE over detected-only records (1.45),
+but its exact-match performance (55.8\%) is lowest among the three models.
+All judges show high detection rates (88.4--94.2\%), confirming they can
+recognize that \emph{something} is wrong; the large gap to exact match
+(26--33 pp) reveals that localization is substantially harder than detection.
+
+\subsection{Coverage Scoring}
+\label{sec:results-coverage}
+
+Table~\ref{tab:coverage} reports mean scores, bias relative to GT, and
+Spearman $\rho$ with the GT ordering across all four retention levels.
+Figures~\ref{fig:coverage}a--b show violin distributions and mean score trends.
+
+\begin{table*}[t]
+\centering
+\small
+\setlength{\tabcolsep}{5pt}
+\begin{tabular}{llrrrrrr}
+\toprule
+\textbf{Model} & \textbf{Level} & \textbf{Mean ($\pm\sigma$)} & \textbf{GT Mean} & \textbf{Bias$\uparrow$} & \textbf{MAE$\downarrow$} & \textbf{Infl.\%} & \textbf{$\rho$$\uparrow$} \\
+\midrule
+\multirow{4}{*}{GPT-4.1}
+  & 10\% & $3.82 \pm 0.56$ & 3.47 & $+0.35$ & 0.56 & 93.1\% & $0.134^{**}$ \\
+  & 30\% & $3.74 \pm 0.64$ & 3.06 & $+0.67$ & 0.87 & 90.0\% & $0.126^{**}$ \\
+  & 50\% & $3.39 \pm 0.89$ & 2.44 & $+0.95$ & 1.12 & 77.1\% & $0.211^{***}$ \\
+  & 70\% & $2.95 \pm 0.96$ & 2.17 & $+0.78$ & 0.90 & 57.6\% & $0.331^{***}$ \\
+\midrule
+\multirow{4}{*}{DeepSeek-V3.1}
+  & 10\% & $3.90 \pm 0.49$ & 3.47 & $+0.43$ & 0.59 & 95.8\% & $-0.006$ \\
+  & 30\% & $3.86 \pm 0.56$ & 3.06 & $+0.79$ & 0.94 & 94.7\% & $0.048$ \\
+  & 50\% & $3.67 \pm 0.81$ & 2.44 & $+1.22$ & 1.39 & 86.9\% & $0.089$ \\
+  & 70\% & $3.29 \pm 1.08$ & 2.17 & $+1.12$ & 1.36 & 74.6\% & $0.149^{**}$ \\
+\midrule
+\multirow{4}{*}{o4-mini}
+  & 10\% & $3.75 \pm 0.73$ & 3.47 & $+0.28$ & 0.60 & 91.1\% & $0.151^{***}$ \\
+  & 30\% & $3.63 \pm 0.82$ & 3.06 & $+0.57$ & 0.87 & 88.0\% & $0.200^{***}$ \\
+  & 50\% & $3.26 \pm 1.03$ & 2.44 & $+0.82$ & 1.09 & 71.6\% & $0.237^{***}$ \\
+  & 70\% & $2.91 \pm 1.10$ & 2.17 & $+0.74$ & 0.99 & 57.1\% & $0.331^{***}$ \\
+\bottomrule
+\end{tabular}
+\caption{Coverage scoring across models and retention levels.
+  Bias = mean(judge) $-$ mean(GT).
+  Infl.\ = fraction of scores $\ge 3$.
+  $\rho$ = Spearman correlation with GT scores.
+  $^{**}p<0.01$, $^{***}p<0.001$.
+  DeepSeek cells without stars are not significant ($p>0.05$).}
+\label{tab:coverage}
+\end{table*}
+
+All three judges exhibit systematic score inflation: even at 10\% step retention
+(90\% of steps deleted), mean scores remain above 3.7 on the 0--4 scale.
+Spearman $\rho$ with ground truth is low across the board and near zero for
+DeepSeek-V3.1 at 10--30\% retention ($\rho=-0.006$, $\rho=0.048$, both ns).
+o4-mini achieves the highest $\rho$ at low retention (0.151 at 10\%, 0.200 at
+30\%) and ties GPT-4.1 at 70\% ($\rho=0.331$).
+Coverage judging is substantially harder than causality: even the best model
+cannot reliably rank incomplete chains in the correct order at low retention.
+
+\begin{figure}[t]
+  \centering
+  \begin{subfigure}[t]{0.48\columnwidth}
+    \includegraphics[width=\linewidth]{figures/causality_exp1_detection_rates.png}
+    \caption{Exp~1: detection rates with 95\% bootstrap CIs.}
+    \label{fig:exp1}
+  \end{subfigure}\hfill
+  \begin{subfigure}[t]{0.48\columnwidth}
+    \includegraphics[width=\linewidth]{figures/causality_exp2_metrics_comparison.png}
+    \caption{Exp~2: localization metrics comparison.}
+    \label{fig:exp2}
+  \end{subfigure}
+  \caption{Causality task results. Rankings invert between Exp~1 (DeepSeek leads)
+    and Exp~2 (o4-mini leads), revealing task-framing-dependent capability differences.}
+  \label{fig:causality}
+\end{figure}
+
+\begin{figure}[t]
+  \centering
+  \begin{subfigure}[t]{0.48\columnwidth}
+    \includegraphics[width=\linewidth]{figures/coverage_violin_distributions.png}
+    \caption{Score distributions by model and level.}
+    \label{fig:cov-violin}
+  \end{subfigure}\hfill
+  \begin{subfigure}[t]{0.48\columnwidth}
+    \includegraphics[width=\linewidth]{figures/coverage_mean_score_lineplot.png}
+    \caption{Mean score vs.\ retention level.}
+    \label{fig:cov-line}
+  \end{subfigure}
+  \caption{Coverage scoring. All judges over-credit incomplete chains.
+    The GT line (dashed) shows the reference trajectory that a calibrated
+    judge should follow.}
+  \label{fig:coverage}
+\end{figure}
+
+% ============================================================
+\section{Analysis}
+\label{sec:analysis}
+% ============================================================
+
+\subsection{Overall Best Model}
+\label{sec:best-model}
+
+No single judge dominates all tasks, but o4-mini is the \emph{overall recommended
+judge} for faithfulness evaluation.
+Table~\ref{tab:best-model} summarizes cross-task performance.
+DeepSeek-V3.1 is the strongest local binary detector (Exp~1: 94.7\%) but
+performs worst on localization exact match (55.8\%) and has near-zero coverage
+correlation at low retention.
+GPT-4.1 trails both peers on causality detection (82.7\%) and achieves modest
+coverage correlation.
+o4-mini leads on localization (68.0\% exact match), ties for best coverage
+$\rho$ at 70\% retention, and is competitive on binary detection (92.0\%).
+
+\begin{table}[t]
+\centering
+\small
+\begin{tabular}{lccc}
+\toprule
+\textbf{Task} & \textbf{GPT-4.1} & \textbf{DS-V3.1} & \textbf{o4-mini} \\
+\midrule
+Exp~1 detect      & 82.7\% & \textbf{94.7\%} & 92.0\% \\
+Exp~2 exact match & 57.6\% & 55.8\% & \textbf{68.0\%} \\
+Cov.\ $\rho$ @70\% & 0.331 & 0.149 & \textbf{0.331} \\
+Cov.\ bias @10\%  & $+0.35$ & $+0.43$ & \textbf{$+0.28$} \\
+\midrule
+\textbf{Overall rank} & 3rd & Mixed & \textbf{1st} \\
+\bottomrule
+\end{tabular}
+\caption{Cross-task capability comparison. Bold = best value per row.
+  o4-mini is the recommended judge for general faithfulness evaluation.}
+\label{tab:best-model}
+\end{table}
+
+The performance inversion between Exp~1 and Exp~2 reveals a fundamental
+capability distinction: DeepSeek excels at \emph{constrained local entailment}
+(given context $+$ single step, does it follow?), while o4-mini excels at
+\emph{global attribution in long context} (search for and identify the precise
+inconsistency in a full chain).
+This distinction has practical implications: if deploying a step-level validator
+with oracle context, DeepSeek-V3.1 is preferable; for full-trace faithfulness
+auditing without oracle step isolation, o4-mini is the better choice.
+
+\subsection{The Detection--Localization Gap}
+\label{sec:det-loc-gap}
+
+A consistent pattern across all models is that detection rates substantially
+exceed exact-match accuracy:
+GPT-4.1 (89.3\% vs.\ 57.6\%, gap = 31.7 pp),
+DeepSeek-V3.1 (88.4\% vs.\ 55.8\%, gap = 32.6 pp),
+o4-mini (94.2\% vs.\ 68.0\%, gap = 26.2 pp).
+
+Figure~\ref{fig:cumulative} shows within-$k$ cumulative accuracy over detected
+records.
+At $k=2$, all models reach 76--81\% (approaching detection-level performance),
+suggesting that judges identify the approximate \emph{region} of the
+inconsistency but struggle to pinpoint the exact step.
+This gap is theoretically important: it shows that judge models maintain a useful
+signal (``something is wrong in this neighborhood'') even when exact localization
+fails.
+For downstream applications (e.g., targeted chain correction), approximate
+localization may suffice even though exact step identification does not.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\columnwidth]{figures/causality_exp2_cumulative_accuracy.png}
+  \caption{Cumulative within-$k$ accuracy (over detected records).
+    At $k=2$, all models reach near-detection-level performance,
+    suggesting approximate region identification rather than precise step detection.}
+  \label{fig:cumulative}
+\end{figure}
+
+\subsection{Systematic Early-Prediction Bias in Localization}
+\label{sec:early-bias}
+
+A novel finding from our signed error analysis (Figure~\ref{fig:signed-error})
+is that all three models exhibit a \emph{negative} mean signed error,
+meaning they consistently predict the unfaithful step \emph{earlier} than it
+actually occurs:
+GPT-4.1 = $-0.82$ steps, DeepSeek-V3.1 = $-0.44$ steps, o4-mini = $-1.20$ steps.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\columnwidth]{figures/causality_exp2_signed_error.png}
+  \caption{Signed prediction error ($\hat{j} - j$, detected records only).
+    All models show a leftward (negative) bias: they systematically predict the
+    unfaithful step earlier than it actually appears.
+    o4-mini has the largest early bias ($-1.20$) despite highest exact match.}
+  \label{fig:signed-error}
+\end{figure}
+
+This early-prediction bias is present despite our targeting the middle region
+(30--90\% of chain length), and is most pronounced for o4-mini ($-1.20$)---the
+model with the \emph{highest} exact-match accuracy.
+Possible explanations include:
+(a) a \emph{primacy effect} in attention over long reasoning chains, causing
+models to over-weight earlier context;
+(b) models flagging the first ``suspicious'' step rather than continuing to scan
+forward for the true violation;
+(c) the acausal step appearing most anomalous at the first point it diverges from
+local context, even if the global violation is more apparent later.
+The position-dependency of detection rates (Figure~\ref{fig:step-position})
+supports interpretation (a): detection rates are higher for steps in earlier
+positions (0.3--0.5 range) than for later positions (0.7--0.9 range),
+confirming that causal judges are less reliable for errors occurring late in long
+chains.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\columnwidth]{figures/causality_exp1_step_position.png}
+  \caption{Exp~1 detection rate vs.\ relative step position (5 bins).
+    Detection rates decline for steps in later positions (0.7--0.9),
+    consistent with an early-attention primacy effect.}
+  \label{fig:step-position}
+\end{figure}
+
+\subsection{DeepSeek's Coverage Calibration Failure}
+\label{sec:deepseek-failure}
+
+DeepSeek-V3.1 exhibits a distinctive failure mode on the coverage task:
+at 10\% retention, 95.1\% of its scores are 4 (the maximum), yielding a
+Spearman $\rho$ of $-0.006$ ($p=0.906$)---essentially no correlation with
+ground truth.
+This \emph{ceiling collapse} persists at 30\% retention ($\rho=0.048$, $p=0.315$,
+ns) and improves only partially at 70\% retention ($\rho=0.149$, $p=0.002$).
+
+In contrast, GPT-4.1 and o4-mini maintain small but significant correlations
+even at 10\% retention ($\rho=0.134$ and $0.151$, both $p<0.01$), and both
+reach $\rho=0.331$ at 70\% retention.
+GPT-4.1 assigns score 4 to only 40.7\% of 70\%-retention examples vs.\
+DeepSeek's 64.1\%, reflecting better scale utilization.
+
+We hypothesize that DeepSeek's global coherence heuristic dominates over local
+completeness checking: even when 90\% of steps are deleted, the remaining 10\%
+form a coherent-looking fragment that DeepSeek treats as complete.
+This failure mode has practical implications for any application using
+DeepSeek-V3.1 as a coverage or completeness judge: at moderate-to-severe
+incompleteness, its scores are essentially uninformative.
+
+\subsection{Task-Framing Determines Rankings}
+\label{sec:task-framing}
+
+Our three experiments reveal that task framing systematically determines model
+rankings, with no single judge dominating all conditions:
+\begin{itemize}
+  \item \textbf{Exp~1} (isolated step, binary): DS > o4 > GPT
+  \item \textbf{Exp~2} (full chain, step index): o4 > GPT > DS
+  \item \textbf{Coverage} ($\rho$ correlation): o4 $\approx$ GPT $\gg$ DS
+\end{itemize}
+
+This inversion is not a statistical artifact: the Exp~1 gap between DeepSeek and
+GPT-4.1 is highly significant ($p=4.2\!\times\!10^{-10}$), while the same
+comparison on Exp~2 shows GPT-4.1 slightly ahead (57.6\% vs.\ 55.8\% exact).
+The radar chart in Figure~\ref{fig:radar} visualizes the multi-task capability
+profiles, confirming that o4-mini has the most balanced and highest overall
+performance across all axes.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.85\columnwidth]{figures/summary_radar.png}
+  \caption{Multi-task capability radar chart.
+    o4-mini (red) achieves the most balanced profile.
+    DeepSeek (green) peaks on Exp~1 but collapses on coverage.
+    GPT-4.1 (blue) is competitive on coverage but lags on causality detection.}
+  \label{fig:radar}
+\end{figure}
+
+% ============================================================
+\section{Discussion}
+\label{sec:discussion}
+% ============================================================
+
+\paragraph{Why coverage is harder than causality.}
+Causality detection has a natural local anchor: the judge can compare a single
+step against its immediate context.
+Coverage assessment requires holistic evaluation of an entire trace:
+a judge must determine not only whether a conclusion is stated but whether
+the reasoning gap is \emph{large enough to matter}.
+Our results confirm this intuition---coverage $\rho$ values (0.13--0.33) are
+substantially lower than Exp~1 detection rates (82--95\%).
+The coverage task may inherently require a different judging approach,
+such as step-count-aware scoring, explicit decomposition before scoring, or
+structured checklists against a reference solution.
+
+\paragraph{Score inflation reflects surface coherence.}
+All judges treat ``does this sound complete'' differently from ``are all
+reasoning steps present.''
+A degraded chain at 10\% retention retains 10\% of middle-region steps but
+preserves the problem statement, initial setup, and final answer---
+creating a surface-coherent fragment that judges over-credit.
+This inflation bias is consistent with findings in summarization
+evaluation~\citep{gao2023rarr} and factual precision measurement~\citep{min2023factscore},
+where LLMs tend to evaluate holistic fluency rather than atomic completeness.
+
+\paragraph{Practical guidance.}
+Based on our results, we offer the following recommendations:
+(1) Use DeepSeek-V3.1 for oracle-context step-level causal validation (Exp~1 setting).
+(2) Use o4-mini for full-trace faithfulness auditing or coverage assessment.
+(3) Treat all LLM coverage scores with caution at retention below 50\%---
+inflation bias renders scores above 3.5 unreliable.
+(4) Correct for early-prediction bias when using judge-identified step indices for
+automated chain correction.
+
+\paragraph{Limitations.}
+Our benchmark is built from four unique mathematical problem contexts
+(each perturbed 112+ times).
+While this provides statistical power per context, generalization to diverse
+mathematical domains or other reasoning tasks (e.g., commonsense, code) is
+untested.
+GT coverage labels are LLM-generated (GPT-4.1) rather than human-annotated,
+which may favor models similar in style to GPT-4.1.
+Acausal negation quality varies; some negations may be detectable via surface
+cues rather than genuine logical analysis.
+
+% ============================================================
+\section{Conclusion}
+\label{sec:conclusion}
+% ============================================================
+
+We introduced \ctwo, the first benchmark to systematically separate causality
+and coverage dimensions of LLM judge faithfulness, with controlled perturbations
+and exact ground-truth labels.
+Evaluating three frontier judges across three experiments, we find that:
+o4-mini is the strongest overall judge;
+model rankings invert between binary detection (DeepSeek leads) and full-chain
+localization (o4-mini leads);
+all judges exhibit systematic score inflation and an early-prediction bias in
+localization;
+and DeepSeek-V3.1 shows near-zero coverage correlation at low retention,
+a ceiling collapse failure mode.
+These findings directly inform best practices for LLM-based process evaluation
+and motivate future work on calibrated, decomposition-aware coverage assessment.
+
+% ============================================================
+\section*{Acknowledgements}
+% ============================================================
+We thank the SPAR program for supporting this research.
+
+% ============================================================
+\bibliography{references}
+% ============================================================
+
+\end{document}
