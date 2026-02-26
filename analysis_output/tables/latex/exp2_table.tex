@@ -1,0 +1,15 @@
+\begin{table}[t]
+\centering
+\small
+\begin{tabular}{lrrrrrrrr}
+\toprule
+\textbf{Judge} & \textbf{N} & \textbf{Exact\,$\uparrow$} & \textbf{Detection\,$\uparrow$} & \textbf{MAE\textsuperscript{all}\,$\downarrow$} & \textbf{MAE\textsuperscript{det}\,$\downarrow$} & \textbf{Within-1\,$\uparrow$} & \textbf{Within-2\,$\uparrow$} \\
+\midrule
+GPT-4.1 & 450 & 57.6% & 89.3% & 2.58 & 1.84 & 72.9% & 76.4% \\
+DeepSeek-V3.1 & 450 & 55.8% & 88.4% & 2.11 & 1.45 & 76.1% & 81.2% \\
+o4-mini & 450 & 68.0% & 94.2% & 1.84 & 1.51 & 75.9% & 79.0% \\
+\bottomrule
+\end{tabular}
+\caption{Exp~2 (Localization): step-index prediction metrics. Exact match computed over all $n=450$ examples (score=0 AND correct index). MAE\textsuperscript{all}: mean absolute error over all 450 records (non-detected have index $=-1$); MAE\textsuperscript{det}: MAE over detected records only. Within-k computed over detected records ($n_\text{det}$).}
+\label{tab:exp2_full}
+\end{table}

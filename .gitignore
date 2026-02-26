@@ -11,14 +11,6 @@ ENV/
 dist/
 build/
 
-# Data files (large)
-*.jsonl
-data/
-
-# Analysis outputs
-analysis_output/
-*_outputs/
-
 # IDE
 .vscode/
 .idea/

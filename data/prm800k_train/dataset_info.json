@@ -1,0 +1,62 @@
+{
+  "builder_name": "parquet",
+  "citation": "",
+  "config_name": "default",
+  "dataset_name": "prm800k",
+  "dataset_size": 65079902,
+  "description": "",
+  "download_checksums": {
+    "hf://datasets/trl-lib/prm800k@80f9eb3db495dc550414291c9c21359dd8c35efc/data/train-00000-of-00001.parquet": {
+      "num_bytes": 1964450,
+      "checksum": null
+    },
+    "hf://datasets/trl-lib/prm800k@80f9eb3db495dc550414291c9c21359dd8c35efc/data/test-00000-of-00001.parquet": {
+      "num_bytes": 203459,
+      "checksum": null
+    }
+  },
+  "download_size": 2167909,
+  "features": {
+    "prompt": {
+      "dtype": "string",
+      "_type": "Value"
+    },
+    "completions": {
+      "feature": {
+        "dtype": "string",
+        "_type": "Value"
+      },
+      "_type": "List"
+    },
+    "labels": {
+      "feature": {
+        "dtype": "bool",
+        "_type": "Value"
+      },
+      "_type": "List"
+    }
+  },
+  "homepage": "",
+  "license": "",
+  "size_in_bytes": 67247811,
+  "splits": {
+    "train": {
+      "name": "train",
+      "num_bytes": 60194922,
+      "num_examples": 37482,
+      "dataset_name": "prm800k"
+    },
+    "test": {
+      "name": "test",
+      "num_bytes": 4884980,
+      "num_examples": 3695,
+      "dataset_name": "prm800k"
+    }
+  },
+  "version": {
+    "version_str": "0.0.0",
+    "major": 0,
+    "minor": 0,
+    "patch": 0
+  }
+}
