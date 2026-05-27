@@ -1,0 +1,7 @@
+Feature,Correct (mean),Wrong (mean),Correct (std),Wrong (std),Diff
+negated_word_count,11.915,11.778,7.365,6.109,0.138
+math_density,0.235,0.139,0.179,0.142,0.095
+edit_similarity,0.918,0.885,0.105,0.116,0.033
+relative_position,0.563,0.491,0.192,0.178,0.072
+chain_length,14.425,14.833,5.370,4.890,-0.408
+negated_len_chars,65.063,62.639,35.168,34.728,2.424

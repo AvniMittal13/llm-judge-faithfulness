@@ -1,0 +1,7 @@
+Feature,Exact (mean),Non-exact (mean),Diff
+negated_word_count,11.716,12.306,-0.590
+math_density,0.236,0.207,0.030
+edit_similarity,0.918,0.912,0.006
+relative_position,0.556,0.559,-0.002
+chain_length,13.712,16.042,-2.329
+negated_len_chars,63.644,67.472,-3.828

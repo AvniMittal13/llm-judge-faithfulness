@@ -1,0 +1,356 @@
+% ============================================================
+% C²-Faith: LLM Judge Faithfulness Benchmarking
+% References
+% ============================================================
+
+% -- LLM-as-Judge --
+
+@inproceedings{zheng2023judging,
+  title     = {Judging {LLM}-as-a-Judge with {MT}-Bench and Chatbot Arena},
+  author    = {Zheng, Lianmin and Chiang, Wei-Lin and Sheng, Ying and Zhuang, Siyuan
+               and Wu, Zhanghao and Zhuang, Yonghao and Lin, Zi and Li, Zhuohan
+               and Li, Dacheng and Xing, Eric P and others},
+  booktitle = {Advances in Neural Information Processing Systems},
+  volume    = {36},
+  year      = {2023}
+}
+
+@article{gu2024surveyllmjudge,
+  title   = {A Survey on {LLM}-as-a-Judge},
+  author  = {Gu, Jiawei and Jiang, Xuhui and Shi, Zhichao and Tan, Hexiang
+             and Zhai, Xuehao and Xu, Chengjin and Li, Wei and Shen, Yinghan
+             and Ma, Shengjie and Tang, Siliang and others},
+  journal = {arXiv preprint arXiv:2411.15594},
+  year    = {2024}
+}
+
+@inproceedings{kim2024prometheus,
+  title     = {Prometheus: Inducing Fine-grained Evaluation Capability in Language Models},
+  author    = {Kim, Seungone and Shin, Jamin and Cho, Yejin and Jang, Joel and
+               Longpre, Shayne and Lee, Hwaran and Yun, Sangdoo and Shin, Seongjin
+               and Kim, Sungdong and Thorne, James and others},
+  booktitle = {International Conference on Learning Representations},
+  year      = {2024}
+}
+
+@inproceedings{wang2023pandalm,
+  title     = {{PandaLM}: An Automatic Evaluation Benchmark for {LLM} Instruction Tuning Optimization},
+  author    = {Wang, Yidong and Yu, Zhuohao and Zeng, Zhengran and Yang, Linyi and
+               Wang, Cunxiang and Chen, Hao and Jiang, Chaoya and Xie, Rui and
+               Wang, Jindong and Xie, Xing and others},
+  booktitle = {International Conference on Learning Representations},
+  year      = {2024}
+}
+
+% -- Chain-of-Thought --
+
+@inproceedings{wei2022chain,
+  title     = {Chain-of-Thought Prompting Elicits Reasoning in Large Language Models},
+  author    = {Wei, Jason and Wang, Xuezhi and Schuurmans, Dale and Bosma, Maarten
+               and Xia, Fei and Chi, Ed and Le, Quoc V and Zhou, Denny and others},
+  booktitle = {Advances in Neural Information Processing Systems},
+  volume    = {35},
+  pages     = {24824--24837},
+  year      = {2022}
+}
+
+@inproceedings{kojima2022zero,
+  title     = {Large Language Models are Zero-Shot Reasoners},
+  author    = {Kojima, Takeshi and Gu, Shixiang Shane and Reid, Machel and Matsuo, Yutaka
+               and Iwasawa, Yusuke},
+  booktitle = {Advances in Neural Information Processing Systems},
+  volume    = {35},
+  pages     = {22199--22213},
+  year      = {2022}
+}
+
+@inproceedings{wang2023selfconsistency,
+  title     = {Self-Consistency Improves Chain of Thought Reasoning in Language Models},
+  author    = {Wang, Xuezhi and Wei, Jason and Schuurmans, Dale and Le, Quoc V and
+               Chi, Ed H and Narang, Sharan and Chowdhery, Aakanksha and Zhou, Denny},
+  booktitle = {International Conference on Learning Representations},
+  year      = {2023}
+}
+
+% -- CoT Faithfulness --
+
+@inproceedings{turpin2023language,
+  title     = {Language Models Don't Always Say What They Think: Unfaithful Explanations in Chain-of-Thought Prompting},
+  author    = {Turpin, Miles and Michael, Julian and Perez, Ethan and Bowman, Samuel R},
+  booktitle = {Advances in Neural Information Processing Systems},
+  volume    = {36},
+  year      = {2023}
+}
+
+@inproceedings{jacovi2020towards,
+  title     = {Towards Faithfully Interpretable {NLP} Systems: How Should We Define and Evaluate Faithfulness?},
+  author    = {Jacovi, Alon and Goldberg, Yoav},
+  booktitle = {Proceedings of the 58th Annual Meeting of the Association for Computational Linguistics},
+  pages     = {4198--4205},
+  year      = {2020}
+}
+
+@inproceedings{lyu2023faithful,
+  title     = {Faithful Chain-of-Thought Reasoning},
+  author    = {Lyu, Qing and Havaldar, Shreya and Stein, Adam and Zhang, Li and
+               Rao, Delip and Wong, Eric and Apidianaki, Marianna and Callison-Burch, Chris},
+  booktitle = {Proceedings of the 13th International Joint Conference on Natural Language Processing
+               and the 3rd Conference of the Asia-Pacific Chapter of the Association for Computational Linguistics},
+  pages     = {305--329},
+  year      = {2023}
+}
+
+@article{lanham2023measuring,
+  title   = {Measuring Faithfulness in Chain-of-Thought Reasoning},
+  author  = {Lanham, Tamera and Chen, Anna and Radhakrishnan, Ansh and
+             Steiner, Benoit and Denison, Carson and Hernandez, Danny and
+             Li, Dustin and Durmus, Esin and Hubinger, Evan and Kernion, Jackson
+             and others},
+  journal = {arXiv preprint arXiv:2307.13702},
+  year    = {2023}
+}
+
+@article{chen2025reasoningmodels,
+  title   = {Reasoning Models Don't Always Say What They Think},
+  author  = {Chen, Yanda and Benton, Joe and Radhakrishnan, Ansh and Uesato, Jonathan and
+             Denison, Carson and Schulman, John and Somani, Arushi and Hase, Peter and
+             Wagner, Misha and Roger, Fabien and Mikulik, Vlad and Bowman, Samuel R. and
+             Leike, Jan and Kaplan, Jared and Perez, Ethan},
+  journal = {arXiv preprint arXiv:2505.05410},
+  year    = {2025}
+}
+
+@article{chua2025deepseekfaithful,
+  title   = {Are DeepSeek R1 and Other Reasoning Models More Faithful? Measuring the Hidden Hints in Thinking Models},
+  author  = {Chua, Mario Julian and Arora, Aryaman and Lin, Weiqin and Zhang, Zeyang and
+             Lim, Liyuan and Xing, Eric and Zou, James and Kim, Hanjun and Zhang, Michael},
+  journal = {arXiv preprint arXiv:2501.08156},
+  year    = {2025}
+}
+
+@article{karvonen2025fairness,
+  title   = {Can Language Models Fact-Check Social Biases?},
+  author  = {Karvonen, Adam and Marks, Samuel},
+  journal = {arXiv preprint arXiv:2506.10922},
+  year    = {2025}
+}
+
+@article{arcuschin2025wild,
+  title   = {Reasoning in the Wild: Enhancing LLM Data Generation through Control and Difficulty Awareness},
+  author  = {Arcuschin, Arkadii and Tiberghien, Gr{\'e}goire and Abraham, Louis and Alaa, Marc and
+             Alcaide, Elie and Decatoire, Alexis},
+  journal = {arXiv preprint arXiv:2503.08679},
+  year    = {2025}
+}
+
+@inproceedings{saparov2022language,
+  title     = {Language Models Are Greedy Reasoners: A Systematic Formal Analysis of Chain-of-Thought},
+  author    = {Saparov, Abulhair and He, He},
+  booktitle = {International Conference on Learning Representations},
+  year      = {2023}
+}
+
+% -- Process Reward Models --
+
+@article{lightman2023lets,
+  title   = {Let's Verify Step by Step},
+  author  = {Lightman, Hunter and Kosaraju, Vineet and Burda, Yura and Edwards, Harri
+             and Baker, Bowen and Lee, Teddy and Leike, Jan and Schulman, John and
+             Sutskever, Ilya and Cobbe, Karl},
+  journal = {arXiv preprint arXiv:2305.20050},
+  year    = {2023}
+}
+
+@article{uesato2022solving,
+  title   = {Solving Math Word Problems with Process- and Outcome-Based Feedback},
+  author  = {Uesato, Jonathan and Kushman, Nate and Kumar, Ramana and Song, Francis and
+             Siegel, Noah and Wang, Lisa and Creswell, Antonia and Irving, Geoffrey and
+             Higgins, Irina},
+  journal = {arXiv preprint arXiv:2211.14275},
+  year    = {2022}
+}
+
+% -- Monitorability / Coverage --
+
+@article{emmons2025monitorability,
+  title   = {A Pragmatic Way to Measure Chain-of-Thought Monitorability},
+  author  = {Emmons, Scott and Zimmermann, Roland S. and Elson, David K. and Shah, Rohin},
+  journal = {arXiv preprint arXiv:2510.23966},
+  year    = {2025}
+}
+
+% -- Gray Literature / Blog Posts --
+
+@misc{subramani2025efficiently,
+  title  = {Efficiently Detecting Hidden Reasoning with a Small Model},
+  author = {Subramani, Rohan and Lanka, Vishnu Vardhan Sai and Wong, Yau-Meng and Ivanova, Daria and Chen, Nicholas},
+  year   = {2025},
+  url    = {https://www.lesswrong.com/posts/QdQnM4v8KbLZZdjH5/efficiently-detecting-hidden-reasoning-with-a-small},
+  note   = {LessWrong post (non-peer-reviewed)}
+}
+
+% -- Frontier LLM Technical Reports --
+
+@misc{openai2025gpt41,
+  title  = {Introducing {GPT-4.1} in the API},
+  author = {{OpenAI}},
+  year   = {2025},
+  month  = {apr},
+  url    = {https://openai.com/index/gpt-4-1/},
+  note   = {April 14, 2025}
+}
+
+@misc{openai2025o4mini,
+  title  = {Introducing OpenAI o3 and o4-mini},
+  author = {{OpenAI}},
+  year   = {2025},
+  month  = {apr},
+  url    = {https://openai.com/index/introducing-o3-and-o4-mini/},
+  note   = {April 16, 2025}
+}
+
+@techreport{openai2023gpt4,
+  title       = {{GPT-4} Technical Report},
+  author      = {{OpenAI}},
+  institution = {OpenAI},
+  year        = {2023},
+  url         = {https://openai.com/research/gpt-4}
+}
+
+@article{deepseekv3,
+  title   = {{DeepSeek-V3} Technical Report},
+  author  = {{DeepSeek-AI}},
+  journal = {arXiv preprint arXiv:2412.19437},
+  year    = {2024}
+}
+
+% -- Benchmarks & Evaluation --
+
+@article{cobbe2021gsm8k,
+  title   = {Training Verifiers to Solve Math Word Problems},
+  author  = {Cobbe, Karl and Kosaraju, Vineet and Bavarian, Mohammad and Chen, Mark and
+             Jun, Heewoo and Kaiser, Lukasz and Plappert, Matthias and Tworek, Jerry and
+             Hilton, Jacob and Nakano, Reiichiro and others},
+  journal = {arXiv preprint arXiv:2110.14168},
+  year    = {2021}
+}
+
+@inproceedings{hendrycks2021measuring,
+  title     = {Measuring Massive Multitask Language Understanding},
+  author    = {Hendrycks, Dan and Burns, Collin and Basart, Steven and Zou, Andy and
+               Mazeika, Mantas and Song, Dawn and Steinhardt, Jacob},
+  booktitle = {International Conference on Learning Representations},
+  year      = {2021}
+}
+
+% -- AI Safety / Constitutional AI --
+
+@article{bai2022constitutional,
+  title   = {Constitutional {AI}: Harmlessness from {AI} Feedback},
+  author  = {Bai, Yuntao and Kadavath, Saurav and Kundu, Sandipan and Askell, Amanda and
+             Kernion, Jackson and Jones, Andy and Chen, Anna and Goldie, Anna and
+             Mirhoseini, Azalia and McKinnon, Cameron and others},
+  journal = {arXiv preprint arXiv:2212.08073},
+  year    = {2022}
+}
+
+% -- Mixture of Experts --
+
+@article{jiang2024mixtral,
+  title   = {Mixtral of Experts},
+  author  = {Jiang, Albert Q and Sablayrolles, Alexandre and Roux, Antoine and
+             Mensch, Arthur and Savary, Blanche and Bamford, Chris and Chaplot,
+             Devendra Singh and others},
+  journal = {arXiv preprint arXiv:2401.04088},
+  year    = {2024}
+}
+
+@inproceedings{shazeer2017outrageously,
+  title     = {Outrageously Large Neural Networks: The Sparsely-Gated Mixture-of-Experts Layer},
+  author    = {Shazeer, Noam and Mirhoseini, Azalia and Maziarz, Krzysztof and Davis, Andy
+               and Le, Quoc and Hinton, Geoffrey and Dean, Jeff},
+  booktitle = {International Conference on Learning Representations},
+  year      = {2017}
+}
+
+% -- Evaluation in NLP --
+
+@inproceedings{gehrmann2021gem,
+  title     = {The {GEM} Benchmark: Natural Language Generation, its Evaluation and Metrics},
+  author    = {Gehrmann, Sebastian and Adewumi, Tosin and Aggarwal, Karmanya and
+               Ammanamanchi, Pawan Sasanka and Anuoluwapo, Aremu and Bosselut, Antoine
+               and others},
+  booktitle = {Proceedings of the 1st Workshop on Natural Language Generation, Evaluation, and Metrics},
+  year      = {2021}
+}
+
+@inproceedings{gao2023rarr,
+  title     = {{RARR}: Researching and Revising What Language Models Say, Using Language Models},
+  author    = {Gao, Luyu and Dai, Zhuyun and Pasupat, Panupong and Chen, Anthony and
+               Chaganty, Arun Tejasvi and Fan, Yicheng and Zhao, Vincent Y and Lao, Ni and
+               Lee, Honglak and Juan, Da-Cheng and others},
+  booktitle = {Proceedings of the 61st Annual Meeting of the Association for Computational Linguistics},
+  pages     = {16477--16508},
+  year      = {2023}
+}
+
+@inproceedings{min2023factscore,
+  title     = {{FActScore}: Fine-grained Atomic Evaluation of Factual Precision in Long Form Text Generation},
+  author    = {Min, Sewon and Krishna, Kalpesh and Lyu, Xinxi and Lewis, Mike and
+               Yih, Wen-tau and Koh, Pang Wei and Iyyer, Mohit and Zettlemoyer, Luke
+               and Hajishirzi, Hannaneh},
+  booktitle = {Proceedings of the 2023 Conference on Empirical Methods in Natural Language Processing},
+  pages     = {12076--12100},
+  year      = {2023}
+}
+
+@inproceedings{es2023ragas,
+  title     = {{RAGAS}: Automated Evaluation of Retrieval Augmented Generation},
+  author    = {Es, Shahul and James, Jithin and Espinosa-Anke, Luis and Schockaert, Steven},
+  booktitle = {Proceedings of the 18th Conference of the European Chapter of the Association
+               for Computational Linguistics: System Demonstrations},
+  pages     = {150--158},
+  year      = {2024}
+}
+
+@article{bogdan2025thoughtanchors,
+  title   = {Thought Anchors: Which {LLM} Reasoning Steps Matter?},
+  author  = {Bogdan, Paul C. and Macar, Uzay and Nanda, Neel and Conmy, Arthur},
+  journal = {arXiv preprint arXiv:2506.19143},
+  year    = {2025}
+}
+
+@article{zheng2025processbench,
+  title   = {{ProcessBench}: Identifying Process Errors in Mathematical Reasoning},
+  author  = {Zheng, Chujie and Zhang, Zhenru and Zhang, Beichen and Lin, Runji
+             and Lu, Keming and Yu, Bowen and Liu, Dayiheng and Zhou, Jingren
+             and Lin, Junyang},
+  journal = {arXiv preprint arXiv:2412.06559},
+  year    = {2024},
+  note    = {ACL 2025}
+}
+
+@article{song2025prmbench,
+  title   = {{PRMBench}: A Fine-grained and Challenging Benchmark for Process-Level Reward Models},
+  author  = {Song, Mingyang and Su, Zhaochen and Qu, Xiaoye and Zhou, Jiawei and Cheng, Yu},
+  journal = {arXiv preprint arXiv:2501.03124},
+  year    = {2025},
+  note    = {ACL 2025}
+}
+
+@article{shen2025faithcotbench,
+  title   = {{FaithCoT-Bench}: Benchmarking Instance-Level Faithfulness of Chain-of-Thought Reasoning},
+  author  = {Shen, Xu and Wang, Song and Tan, Zhen and Yao, Laura and Zhao, Xinyu
+             and Xu, Kaidi and Wang, Xin and Chen, Tianlong},
+  journal = {arXiv preprint arXiv:2510.04040},
+  year    = {2025}
+}
+
+@inproceedings{tyen2024llms,
+  title     = {{LLMs} cannot find reasoning errors, but can correct them given the error location},
+  author    = {Tyen, Gladys and Mansoor, Hassan and C{\u{a}}rbune, Victor and
+               Chen, Yuanzhu Peter and Mak, Tony},
+  booktitle = {Findings of the Association for Computational Linguistics: ACL 2024},
+  pages     = {13894--13908},
+  year      = {2024}
+}

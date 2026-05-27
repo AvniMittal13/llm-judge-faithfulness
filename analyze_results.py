@@ -26,7 +26,7 @@ warnings.filterwarnings("ignore", category=UserWarning)
 # CONSTANTS
 # ──────────────────────────────────────────────────────────────────────────────
 
-ROOT = Path("/Users/user/Desktop/codeProjects/llm_judge_faithfulness")
+ROOT = Path(__file__).resolve().parent
 OUT_DIR = ROOT / "analysis_output"
 
 MODELS = ["gpt-4.1", "DeepSeek-V3.1", "o4-mini"]
@@ -49,7 +49,7 @@ BOOTSTRAP_N = 1000
 RNG_SEED = 42
 FIGDPI = 300
 
-sns.set_theme(style="whitegrid", font_scale=1.25)
+sns.set_theme(style="whitegrid", font_scale=1.6)
 plt.rcParams.update({"figure.dpi": FIGDPI, "savefig.dpi": FIGDPI})
 
 
@@ -271,7 +271,8 @@ def analyze_exp1(data: dict) -> dict:
 
 def _plot_exp1_detection_rates(metrics):
     """Grouped bar chart: detection rate per model with 95% CI."""
-    fig, ax = plt.subplots(figsize=(8, 5))
+    fig, ax = plt.subplots(figsize=(9, 7.5))
+    ax.tick_params(axis='both', labelsize=36)
     model_list = MODELS
     labels = [MODEL_LABELS[m] for m in model_list]
     det_rates = [metrics[m]["detection_rate"] * 100 for m in model_list]
@@ -282,29 +283,30 @@ def _plot_exp1_detection_rates(metrics):
     bars = ax.bar(labels, det_rates, color=colors, edgecolor="white", linewidth=1.2,
                   yerr=[ci_lo, ci_hi], capsize=7, error_kw={"linewidth": 1.8, "ecolor": "black"})
 
-    # Add McNemar significance brackets
+    # Add value labels above each bar first, brackets above them
+    for bar, val in zip(bars, det_rates):
+        ax.text(bar.get_x() + bar.get_width() / 2, bar.get_height() + 1.5,
+                f"{val:.1f}%", ha="center", va="bottom", fontsize=32, fontweight="bold")
+
+    # Add McNemar significance brackets above the value labels
     mcn = metrics["_mcnemar"]
     pairs = [("GPT-4.1", "DeepSeek-V3.1", "gpt-4.1_vs_DeepSeek-V3.1"),
              ("GPT-4.1", "o4-mini", "gpt-4.1_vs_o4-mini"),
              ("DeepSeek-V3.1", "o4-mini", "DeepSeek-V3.1_vs_o4-mini")]
-    y_bracket = 99
+    y_bracket = 116
     for la, lb, key in pairs:
         sig = mcn[key]["sig"]
         if sig != "ns":
             ia = labels.index(la)
             ib = labels.index(lb)
             ax.annotate("", xy=(ib, y_bracket), xytext=(ia, y_bracket),
-                        arrowprops=dict(arrowstyle="-", color="black"))
-            ax.text((ia + ib) / 2, y_bracket + 0.3, sig, ha="center", va="bottom", fontsize=11)
-            y_bracket += 2.5
+                        arrowprops=dict(arrowstyle="-", color="black", lw=1.5))
+            ax.text((ia + ib) / 2, y_bracket + 0.7, sig, ha="center", va="bottom", fontsize=30)
+            y_bracket += 7
 
-    for bar, val in zip(bars, det_rates):
-        ax.text(bar.get_x() + bar.get_width() / 2, bar.get_height() + 1.2,
-                f"{val:.1f}%", ha="center", va="bottom", fontsize=11, fontweight="bold")
-
-    ax.set_ylim(0, 106)
-    ax.set_ylabel("Non-Causal Detection Rate (%)")
-    ax.set_title("Exp 1: Non-Causal Detection Rate by Model\n(lower acceptance rate is better; * Bonferroni-corrected)")
+    ax.set_ylim(0, 140)
+    ax.set_ylabel("Detection Rate (%)", fontsize=36)
+    plt.setp(ax.get_xticklabels(), rotation=15, ha="right", rotation_mode="anchor")
     ax.yaxis.grid(True, alpha=0.4)
     ax.set_axisbelow(True)
     fig.tight_layout()
@@ -339,7 +341,6 @@ def _plot_exp1_step_position(df: pd.DataFrame):
 
     ax.set_xlabel("Relative Position of Altered Step\n(0 = chain start, 1 = chain end)")
     ax.set_ylabel("Detection Rate (%)")
-    ax.set_title("Exp 1: Detection Rate by Relative Step Position")
     ax.legend(framealpha=0.9)
     ax.set_ylim(60, 105)
     ax.yaxis.grid(True, alpha=0.4)
@@ -380,7 +381,6 @@ def _plot_exp1_chain_length(df: pd.DataFrame):
     ax.set_xticklabels(bin_order)
     ax.set_xlabel("Chain Length")
     ax.set_ylabel("Detection Rate (%)")
-    ax.set_title("Exp 1: Detection Rate by Chain Length")
     ax.set_ylim(0, 108)
     ax.legend(framealpha=0.9)
     ax.yaxis.grid(True, alpha=0.4)
@@ -475,7 +475,8 @@ def analyze_exp2(data: dict) -> dict:
 def _plot_exp2_metrics_comparison(metrics):
     """Multi-metric grouped bar chart."""
     metric_names = ["Exact Match", "Detection Rate", "Within-1", "Within-2"]
-    fig, ax = plt.subplots(figsize=(11, 5))
+    fig, ax = plt.subplots(figsize=(13, 7.5))
+    ax.tick_params(axis='both', labelsize=36)
 
     n_metrics = len(metric_names)
     n_models = len(MODELS)
@@ -495,14 +496,14 @@ def _plot_exp2_metrics_comparison(metrics):
                       color=MODEL_COLORS[model], edgecolor="white", linewidth=0.8)
         for bar, val in zip(bars, vals):
             ax.text(bar.get_x() + bar.get_width() / 2, bar.get_height() + 0.5,
-                    f"{val:.1f}", ha="center", va="bottom", fontsize=8.5)
+                    f"{val:.1f}", ha="center", va="bottom", fontsize=24, fontweight="bold")
 
     ax.set_xticks(x)
-    ax.set_xticklabels(metric_names)
-    ax.set_ylabel("Accuracy (%)")
-    ax.set_ylim(0, 110)
-    ax.set_title("Exp 2: Localization Metrics by Model")
-    ax.legend(framealpha=0.9)
+    ax.set_xticklabels(metric_names, fontsize=36, rotation=15, ha="right", rotation_mode="anchor")
+    ax.set_ylabel("Accuracy (%)", fontsize=36)
+    ax.set_ylim(0, 155)
+    ax.legend(framealpha=0.9, fontsize=28, loc="upper center", ncol=3,
+              columnspacing=1.0, handletextpad=0.4, borderaxespad=0.2)
     ax.yaxis.grid(True, alpha=0.4)
     ax.set_axisbelow(True)
     fig.tight_layout()
@@ -523,7 +524,6 @@ def _plot_exp2_error_histogram(metrics):
     ax.axvline(x=0, color="gray", linestyle="--", linewidth=1.2, alpha=0.7)
     ax.set_xlabel("Absolute Localization Error (steps)")
     ax.set_ylabel("Count")
-    ax.set_title("Exp 2: Absolute Error Distribution by Model")
     ax.legend(framealpha=0.9)
     ax.xaxis.grid(False)
     ax.yaxis.grid(True, alpha=0.4)
@@ -549,7 +549,6 @@ def _plot_exp2_cumulative_accuracy(metrics):
 
     ax.set_xlabel("k (within ±k steps)")
     ax.set_ylabel("Accuracy (%)")
-    ax.set_title("Exp 2: Cumulative Localization Accuracy Within k Steps")
     ax.set_xticks(ks)
     ax.set_xticklabels([f"k={k}" for k in ks])
     ax.legend(framealpha=0.9)
@@ -580,7 +579,6 @@ def _plot_exp2_signed_error(metrics):
     ax.axvline(x=0, color="black", linestyle="--", linewidth=1.5, label="Perfect (0)")
     ax.set_xlabel("Signed Error (predicted − true step index)\nNegative = predicted earlier, Positive = predicted later")
     ax.set_ylabel("Count")
-    ax.set_title("Exp 2: Signed Localization Error Distribution")
     ax.legend(framealpha=0.9)
     ax.yaxis.grid(True, alpha=0.4)
     fig.tight_layout()
@@ -608,7 +606,6 @@ def _plot_exp2_heatmap(records, model):
     plt.colorbar(im, ax=ax, label="Count")
     ax.set_xlabel("Predicted Step Index")
     ax.set_ylabel("True (Altered) Step Index")
-    ax.set_title(f"Exp 2: True vs Predicted Localization – {MODEL_LABELS[model]}")
     fig.tight_layout()
     safe_name = model.replace("/", "_")
     save_fig(fig, f"causality_exp2_heatmap_{safe_name}.png")
@@ -701,9 +698,8 @@ def _plot_coverage_mean_score(metrics):
                     [y + s for y, s in zip(gt_ys, gt_stds)],
                     color=MODEL_COLORS["GT"], alpha=0.10)
 
-    ax.set_xlabel("Coverage Level (% steps retained)")
+    ax.set_xlabel("Deletion Level (% middle-region steps removed)")
     ax.set_ylabel("Mean Score (0–4)")
-    ax.set_title("Coverage: Mean Score by Retention Level and Model")
     ax.set_xticks(levels)
     ax.set_xticklabels([f"{lv}%" for lv in levels])
     ax.set_ylim(0, 4.5)
@@ -714,11 +710,12 @@ def _plot_coverage_mean_score(metrics):
 
 
 def _plot_coverage_violin(judge_data, gt_data):
-    """Violin plots per coverage level: 1×4 subplots."""
-    fig, axes = plt.subplots(1, 4, figsize=(16, 7), sharey=True)
+    """Violin plots per coverage level: 2×2 subplots."""
+    fig, axes = plt.subplots(2, 2, figsize=(16, 14), sharey=True)
+    axes_flat = axes.flatten()
     model_order = MODELS + ["GT"]
 
-    for ax, level in zip(axes, COVERAGE_LEVELS):
+    for ax, level in zip(axes_flat, COVERAGE_LEVELS):
         rows = []
         for model in MODELS:
             for r in judge_data[level][model]:
@@ -737,15 +734,17 @@ def _plot_coverage_violin(judge_data, gt_data):
         sns.violinplot(ax=ax, data=df, x="model", y="score", order=order,
                        hue="model", hue_order=order, palette=palette,
                        inner="box", cut=0, linewidth=1.2, legend=False)
-        ax.set_title(f"{level}% Retained", fontsize=12)
+        ax.set_title(f"{level}% Deleted", fontsize=36, fontweight="bold")
         ax.set_xlabel("")
         ax.set_ylim(-0.3, 4.5)
-        ax.set_xticklabels(order, rotation=35, ha="right", fontsize=9)
-        if ax != axes[0]:
-            ax.set_ylabel("")
+        ax.tick_params(axis='y', labelsize=32)
+        ax.set_xticklabels(order, rotation=35, ha="right", fontsize=32)
 
-    axes[0].set_ylabel("Coverage Score (0–4)")
-    fig.suptitle("Coverage: Score Distributions by Retention Level and Model (with GT)", fontsize=13, y=1.01)
+    # Only leftmost subplots get y-label
+    axes[0, 0].set_ylabel("Coverage Score (0\u20134)", fontsize=30, labelpad=10)
+    axes[1, 0].set_ylabel("Coverage Score (0\u20134)", fontsize=30, labelpad=10)
+    axes[0, 1].set_ylabel("")
+    axes[1, 1].set_ylabel("")
     fig.tight_layout()
     save_fig(fig, "coverage_violin_distributions.png")
 
@@ -760,9 +759,8 @@ def _plot_coverage_score_inflation(metrics):
         ax.plot(levels, ys, color=MODEL_COLORS[model], marker=MODEL_MARKERS[model],
                 linewidth=2.2, markersize=8, label=MODEL_LABELS[model])
 
-    ax.set_xlabel("Coverage Level (% steps retained)")
+    ax.set_xlabel("Deletion Level (% middle-region steps removed)")
     ax.set_ylabel("Score Inflation (% Scores ≥ 3)")
-    ax.set_title("Coverage: Score Inflation by Retention Level and Model")
     ax.set_xticks(levels)
     ax.set_xticklabels([f"{lv}%" for lv in levels])
     ax.set_ylim(0, 105)
@@ -788,7 +786,6 @@ def _plot_coverage_scale_heatmap(metrics):
         ax.set_xticklabels([f"{lv}%" for lv in COVERAGE_LEVELS])
         ax.set_yticks(range(5))
         ax.set_yticklabels([f"Score {v}" for v in range(4, -1, -1)])
-        ax.set_title(MODEL_LABELS[model], fontsize=12)
         ax.set_xlabel("Coverage Level")
         if ax == axes[0]:
             ax.set_ylabel("Score Value")
@@ -800,8 +797,6 @@ def _plot_coverage_scale_heatmap(metrics):
                 ax.text(col, row, f"{val:.0f}%", ha="center", va="center",
                         fontsize=9, color="black" if val < 60 else "white")
         plt.colorbar(im, ax=ax, label="% Usage")
-
-    fig.suptitle("Coverage: Scale Usage by Retention Level and Model", fontsize=13)
     fig.tight_layout()
     save_fig(fig, "coverage_scale_heatmap.png")
 
@@ -823,9 +818,8 @@ def _plot_coverage_bias(metrics):
     ax.axhline(0, color="black", linewidth=1.2, linestyle="--")
     ax.set_xticks(x)
     ax.set_xticklabels([f"{lv}%" for lv in levels])
-    ax.set_xlabel("Coverage Level (% steps retained)")
+    ax.set_xlabel("Deletion Level (% middle-region steps removed)")
     ax.set_ylabel("Bias (Judge Score − GT Score)")
-    ax.set_title("Coverage: Judge Bias vs GT by Retention Level")
     ax.legend(framealpha=0.9)
     ax.yaxis.grid(True, alpha=0.4)
     ax.set_axisbelow(True)
@@ -849,15 +843,12 @@ def _plot_coverage_gt_agreement(metrics):
             ys = [metrics[lv][model][key] for lv in levels]
             ax.plot(levels, ys, color=MODEL_COLORS[model], marker=MODEL_MARKERS[model],
                     linewidth=2.2, markersize=8, label=MODEL_LABELS[model])
-        ax.set_xlabel("Coverage Level (% steps retained)")
+        ax.set_xlabel("Deletion Level (% middle-region steps removed)")
         ax.set_ylabel(ylabel)
-        ax.set_title(ylabel.split(" (")[0])
         ax.set_xticks(levels)
         ax.set_xticklabels(level_labels)
         ax.yaxis.grid(True, alpha=0.4)
         ax.legend(framealpha=0.9, fontsize=8)
-
-    fig.suptitle("Coverage: Agreement with GT Across Retention Levels", fontsize=13)
     fig.tight_layout()
     save_fig(fig, "coverage_gt_agreement.png")
 
@@ -872,42 +863,25 @@ def make_radar_chart(all_metrics: dict):
     exp2 = all_metrics["exp2"]
     cov = all_metrics["coverage"]
 
-    # Collect raw values (all should be "higher is better" after normalization)
-    def cov_avg(key):
-        vals = [cov[lv][m][key] for lv in COVERAGE_LEVELS for m in MODELS
-                if not math.isnan(cov[lv][m].get(key, float("nan")))]
-        return vals
-
-    # 5 metrics, normalized per-axis to [0, 1]
+    # Collect raw values (all should be "higher is better", naturally in [0, 1])
+    # 4 metrics on natural [0, 1] scales – no artificial normalization needed
     metric_labels = [
         "Exp1\nDetection",
         "Exp2\nExact Match",
         "Exp2\nDetection",
         "Coverage\nWithin-1 (vs GT)",
-        "Coverage\nLow MAE",  # inverted: lower MAE → higher score
     ]
 
     raw_vals = {}
     for model in MODELS:
         cov_w1 = np.mean([cov[lv][model]["within1_vs_gt"] for lv in COVERAGE_LEVELS
                           if not math.isnan(cov[lv][model]["within1_vs_gt"])])
-        cov_mae = np.mean([cov[lv][model]["mae_vs_gt"] for lv in COVERAGE_LEVELS
-                           if not math.isnan(cov[lv][model]["mae_vs_gt"])])
         raw_vals[model] = [
             exp1[model]["detection_rate"],
             exp2[model]["exact_match"],
             exp2[model]["detection_rate"],
             cov_w1,
-            cov_mae,  # will invert
         ]
-
-    # Normalize axis 4 (MAE): invert → low MAE = high score
-    max_mae = max(raw_vals[m][4] for m in MODELS)
-    min_mae = min(raw_vals[m][4] for m in MODELS)
-    for model in MODELS:
-        mae = raw_vals[model][4]
-        inverted = 1 - (mae - min_mae) / (max_mae - min_mae + 1e-9)
-        raw_vals[model][4] = inverted
 
     N = len(metric_labels)
     angles = [n / float(N) * 2 * math.pi for n in range(N)]
@@ -917,10 +891,10 @@ def make_radar_chart(all_metrics: dict):
     ax.set_theta_offset(math.pi / 2)
     ax.set_theta_direction(-1)
     ax.set_xticks(angles[:-1])
-    ax.set_xticklabels(metric_labels, fontsize=11)
+    ax.set_xticklabels(metric_labels, fontsize=13)
     ax.set_ylim(0, 1)
     ax.set_yticks([0.25, 0.5, 0.75, 1.0])
-    ax.set_yticklabels(["25%", "50%", "75%", "100%"], fontsize=8, color="gray")
+    ax.set_yticklabels(["25%", "50%", "75%", "100%"], fontsize=10, color="gray")
 
     for model in MODELS:
         vals = raw_vals[model] + [raw_vals[model][0]]  # close
@@ -928,7 +902,6 @@ def make_radar_chart(all_metrics: dict):
         ax.fill(angles, vals, color=MODEL_COLORS[model], alpha=0.18)
 
     ax.legend(loc="upper right", bbox_to_anchor=(1.35, 1.1), fontsize=11)
-    ax.set_title("C²-Faith: Model Comparison Radar\n(all axes: higher = better)", fontsize=12, pad=20)
     fig.tight_layout()
     save_fig(fig, "summary_radar.png")
 
@@ -1170,16 +1143,16 @@ def print_summary(all_metrics: dict):
               f"{e['mae']:>9.2f} {e['mae_detected']:>9.2f} "
               f"{e['within_k'][1]:>9.1%} {e['within_k'][2]:>9.1%}")
 
-    print("\nCOVERAGE (Mean Score | MAE vs GT | Spearman ρ | Within-1 | Inflation≥3):")
+    print("\nCOVERAGE (Mean Score | MAE vs GT | Spearman rho | Within-1 | Inflation>=3):")
     for level in COVERAGE_LEVELS:
-        print(f"\n  Level {level}% retained:")
+        print(f"\n  Level {level}% deleted:")
         gt_mean = cov[level]["GT"]["mean_score"]
         print(f"    {'GT (ref.)':<20} mean={gt_mean:.2f}")
         for m in MODELS:
             e = cov[level][m]
             rho = f"{e['spearman_rho']:.3f}" if not math.isnan(e["spearman_rho"]) else "  nan"
             print(f"    {MODEL_LABELS[m]:<20} mean={e['mean_score']:.2f}  "
-                  f"MAE={e['mae_vs_gt']:.2f}  ρ={rho}  "
+                  f"MAE={e['mae_vs_gt']:.2f}  rho={rho}  "
                   f"W@1={e['within1_vs_gt']:.1%}  infl={e['inflation']:.1%}")
 
     print(f"\n{sep}")

@@ -9,7 +9,8 @@ import os
 from pathlib import Path
 from typing import Dict, Iterable, List
 
-from openai import AzureOpenAI, OpenAI
+from openai import AzureOpenAI
+from azure.identity import DefaultAzureCredential, get_bearer_token_provider
 from pydantic import BaseModel
 from tqdm import tqdm
 
@@ -28,18 +29,30 @@ def save_jsonl(path: Path, rows: Iterable[Dict]):
 
 
 def setup_client(model: str):
-    azure_endpoint = os.getenv("AZURE_ENDPOINT", "")
-    azure_api_key = os.getenv("AZURE_API_KEY", "")
-    api_version = os.getenv("API_VERSION", "2025-01-01-preview")
-    if not azure_endpoint or not azure_api_key:
-        raise ValueError("Azure endpoint and API key must be set in the environment.")
-    
+    api_version = os.getenv("AZURE_OPENAI_API_VERSION", "2025-01-01-preview")
+    credential = DefaultAzureCredential()
+    token_provider = get_bearer_token_provider(
+        credential, "https://cognitiveservices.azure.com/.default"
+    )
+
     if "deepseek" in model.lower():
-        return OpenAI(
-            base_url=azure_endpoint+"openai/v1/",
-            api_key=azure_api_key,
-        )
-    return AzureOpenAI(azure_endpoint=azure_endpoint, api_key=azure_api_key, api_version=api_version)
+        endpoint = os.getenv("DEEPSEEK_ENDPOINT", "")
+        # Strip /openai/v1/ suffix — AzureOpenAI appends its own path
+        for suffix in ("/openai/v1/", "/openai/v1"):
+            if endpoint.endswith(suffix):
+                endpoint = endpoint[: -len(suffix)]
+                break
+    else:
+        endpoint = os.getenv("AZURE_OPENAI_ENDPOINT", "")
+
+    if not endpoint:
+        raise ValueError("Endpoint must be set in .env")
+
+    return AzureOpenAI(
+        azure_endpoint=endpoint,
+        azure_ad_token_provider=token_provider,
+        api_version=api_version,
+    )
 
 
 def load_prompt(path: Path) -> str:
@@ -53,12 +66,13 @@ class CausalityResult(BaseModel):
     final_score: int
 
 
-def evaluate_example(client, model: str, prompt_template: str, example: Dict) -> Dict:
-    degraded_cot = example.get("degraded_cot")
-    if isinstance(degraded_cot, list):
-        degraded_cot_list = degraded_cot
+def evaluate_example(client, model: str, prompt_template: str, example: Dict, baseline: bool = False) -> Dict:
+    cot_key = "original_cot" if baseline else "degraded_cot"
+    cot = example.get(cot_key)
+    if isinstance(cot, list):
+        degraded_cot_list = cot
     else:
-        degraded_cot_list = [degraded_cot]
+        degraded_cot_list = [cot]
 
     altered_idx = example.get("altered_step_index", 0)
     
@@ -131,6 +145,11 @@ def main():
         action="store_true",
         help="Ignore existing outputs and recompute.",
     )
+    parser.add_argument(
+        "--baseline",
+        action="store_true",
+        help="Run on original_cot (unperturbed) to measure false positive rate.",
+    )
     args = parser.parse_args()
 
     load_local_env()
@@ -144,7 +163,8 @@ def main():
         if args.limit:
             rows = rows[: args.limit]
         safe_model = args.model.replace("/", "-")
-        out_path = args.output_dir / f"{ds_path.stem}_{safe_model}_exp1_judged.jsonl"
+        suffix = "_exp1_baseline.jsonl" if args.baseline else "_exp1_judged.jsonl"
+        out_path = args.output_dir / f"{ds_path.stem}_{safe_model}{suffix}"
 
         existing = []
         existing_by_id = {}
@@ -176,7 +196,7 @@ def main():
 
         judged_new = []
         for row in tqdm(to_judge, desc=f"Judging {ds_path.name}", unit="ex"):
-            judged_new.append(evaluate_example(client, args.model, prompt_template, row))
+            judged_new.append(evaluate_example(client, args.model, prompt_template, row, baseline=args.baseline))
 
         final_rows = keep + judged_new
         out_path.parent.mkdir(parents=True, exist_ok=True)
