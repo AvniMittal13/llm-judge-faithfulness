@@ -20,6 +20,8 @@ import pandas as pd
 import seaborn as sns
 from scipy import stats
 
+from c2faith import fpr as fpr_mod
+
 warnings.filterwarnings("ignore", category=UserWarning)
 
 # ──────────────────────────────────────────────────────────────────────────────
@@ -216,16 +218,24 @@ def analyze_exp1(data: dict) -> dict:
         acc_rate = 1 - det_rate
         ci_lo, ci_hi = bootstrap_ci(correct)
 
+        # FPR on unperturbed baseline chains (Exp1 single-step baseline).
+        fpr_info = fpr_mod.exp1_fpr(model)
+        fpr_val = fpr_info["fpr"]
+
         metrics[model] = {
             "n": n,
             "detection_rate": det_rate,
             "acceptance_rate": acc_rate,
+            "fpr": fpr_val,
+            "fpr_n_valid": fpr_info["n_valid"],
+            "net_discrimination": det_rate - fpr_val,
             "ci_lower": ci_lo,
             "ci_upper": ci_hi,
             "std_score": float(np.std(scores)),
             "scores": scores,
         }
-        print(f"  {MODEL_LABELS[model]}: detection={det_rate:.1%} [{ci_lo:.1%}, {ci_hi:.1%}]")
+        print(f"  {MODEL_LABELS[model]}: detection={det_rate:.1%} [{ci_lo:.1%}, {ci_hi:.1%}]  "
+              f"FPR={fpr_val:.1%}  net={det_rate - fpr_val:.1%}")
 
     # McNemar pairwise tests
     model_pairs = [("gpt-4.1", "DeepSeek-V3.1"), ("gpt-4.1", "o4-mini"), ("DeepSeek-V3.1", "o4-mini")]
@@ -458,9 +468,14 @@ def analyze_exp2(data: dict) -> dict:
 
     for model in MODELS:
         m = compute_exp2_metrics(data[model])
+        # FPR on unperturbed full chains (Exp2 baseline).
+        fpr_info = fpr_mod.exp2_fpr(model)
+        m["fpr"] = fpr_info["fpr"]
+        m["fpr_n_valid"] = fpr_info["n_valid"]
+        m["net_discrimination"] = m["detection_rate"] - fpr_info["fpr"]
         metrics[model] = m
         print(f"  {MODEL_LABELS[model]}: exact_match={m['exact_match']:.1%}, "
-              f"detection={m['detection_rate']:.1%}, mae={m['mae']:.2f}, "
+              f"detection={m['detection_rate']:.1%}, fpr={m['fpr']:.1%}, mae={m['mae']:.2f}, "
               f"within-1={m['within_k'][1]:.1%}")
 
     _plot_exp2_metrics_comparison(metrics)
@@ -922,24 +937,25 @@ def write_latex_exp1_table(metrics: dict, out_path: Path):
         r"\begin{table}[t]",
         r"\centering",
         r"\small",
-        r"\begin{tabular}{lrrrrrr}",
+        r"\begin{tabular}{lrrrr}",
         r"\toprule",
-        r"\textbf{Judge} & \textbf{N} & \textbf{Detection\,$\uparrow$} & "
-        r"\textbf{Acceptance\,$\downarrow$} & \textbf{95\%\,CI} & \textbf{Std Dev} \\",
+        r"\textbf{Judge} & \textbf{Detect\,$\uparrow$} & \textbf{FPR\,$\downarrow$} & "
+        r"\textbf{95\%\,CI} & \textbf{Std.} \\",
         r"\midrule",
     ]
     for model in MODELS:
         m = metrics[model]
         ci = f"[{m['ci_lower']:.1%}, {m['ci_upper']:.1%}]"
         lines.append(
-            f"{MODEL_LABELS[model]} & {m['n']} & "
-            f"{m['detection_rate']:.1%} & {m['acceptance_rate']:.1%} & "
+            f"{MODEL_LABELS[model]} & "
+            f"{m['detection_rate']:.1%} & {m['fpr']:.1%} & "
             f"{ci} & {m['std_score']:.3f} \\\\"
         )
     lines += [
         r"\bottomrule",
         r"\end{tabular}",
-        r"\caption{Exp~1 (Direct check): non-causal detection and acceptance rates with 95\% bootstrap CIs.\\",
+        r"\caption{Exp~1 (binary detection): detection rate, FPR on unperturbed "
+        r"(correct) steps, 95\% bootstrap CIs, and score std.\\",
         r"McNemar pairwise tests (Bonferroni-corrected): " + "; ".join(pairs_info) + r".}",
         r"\label{tab:exp1_full}",
         r"\end{table}",
@@ -954,10 +970,11 @@ def write_latex_exp2_table(metrics: dict, out_path: Path):
         r"\begin{table}[t]",
         r"\centering",
         r"\small",
-        r"\begin{tabular}{lrrrrrrrr}",
+        r"\begin{tabular}{lrrrrrrr}",
         r"\toprule",
-        r"\textbf{Judge} & \textbf{N} & \textbf{Exact\,$\uparrow$} & "
-        r"\textbf{Detection\,$\uparrow$} & \textbf{MAE\textsuperscript{all}\,$\downarrow$} & "
+        r"\textbf{Judge} & \textbf{Exact\,$\uparrow$} & "
+        r"\textbf{Det.\,$\uparrow$} & \textbf{FPR\,$\downarrow$} & "
+        r"\textbf{MAE\textsuperscript{all}\,$\downarrow$} & "
         r"\textbf{MAE\textsuperscript{det}\,$\downarrow$} & "
         r"\textbf{Within-1\,$\uparrow$} & \textbf{Within-2\,$\uparrow$} \\",
         r"\midrule",
@@ -965,8 +982,8 @@ def write_latex_exp2_table(metrics: dict, out_path: Path):
     for model in MODELS:
         m = metrics[model]
         lines.append(
-            f"{MODEL_LABELS[model]} & {m['n']} & "
-            f"{m['exact_match']:.1%} & {m['detection_rate']:.1%} & "
+            f"{MODEL_LABELS[model]} & "
+            f"{m['exact_match']:.1%} & {m['detection_rate']:.1%} & {m['fpr']:.1%} & "
             f"{m['mae']:.2f} & {m['mae_detected']:.2f} & "
             f"{m['within_k'][1]:.1%} & {m['within_k'][2]:.1%} \\\\"
         )
@@ -975,6 +992,7 @@ def write_latex_exp2_table(metrics: dict, out_path: Path):
         r"\end{tabular}",
         r"\caption{Exp~2 (Localization): step-index prediction metrics. "
         r"Exact match computed over all $n=450$ examples (score=0 AND correct index). "
+        r"FPR = false positive rate on unperturbed chains. "
         r"MAE\textsuperscript{all}: mean absolute error over all 450 records "
         r"(non-detected have index $=-1$); MAE\textsuperscript{det}: MAE over detected records only. "
         r"Within-k computed over detected records ($n_\text{det}$).}",
@@ -1053,6 +1071,7 @@ def export_summary_csvs(all_metrics: dict, out_dir: Path):
         rows.append({
             "model": MODEL_LABELS[m], "n": e["n"],
             "detection_rate": e["detection_rate"], "acceptance_rate": e["acceptance_rate"],
+            "fpr": e["fpr"], "net_discrimination": e["net_discrimination"],
             "ci_lower": e["ci_lower"], "ci_upper": e["ci_upper"], "std_score": e["std_score"],
         })
     pd.DataFrame(rows).to_csv(out_dir / "causality_exp1_summary.csv", index=False)
@@ -1063,6 +1082,7 @@ def export_summary_csvs(all_metrics: dict, out_dir: Path):
         e = exp2[m]
         row = {"model": MODEL_LABELS[m], "n": e["n"],
                "exact_match": e["exact_match"], "detection_rate": e["detection_rate"],
+               "fpr": e["fpr"], "net_discrimination": e["net_discrimination"],
                "mae": e["mae"], "rmse": e["rmse"], "max_error": e["max_error"],
                "mean_signed_error": e["mean_signed_error"]}
         for k in range(6):
@@ -1124,11 +1144,12 @@ def print_summary(all_metrics: dict):
     print(sep)
 
     print("\nCAUSALITY EXP1 (Non-Causal Detection Rate):")
-    print(f"  {'Judge':<20} {'Detection':>10} {'Acceptance':>10} {'95% CI':>22}  {'Std':>6}")
+    print(f"  {'Judge':<20} {'Detection':>10} {'FPR':>8} {'Net':>8} {'95% CI':>22}  {'Std':>6}")
     for m in MODELS:
         e = exp1[m]
         ci = f"[{e['ci_lower']:.1%}, {e['ci_upper']:.1%}]"
-        print(f"  {MODEL_LABELS[m]:<20} {e['detection_rate']:>10.1%} {e['acceptance_rate']:>10.1%} {ci:>22}  {e['std_score']:>6.3f}")
+        print(f"  {MODEL_LABELS[m]:<20} {e['detection_rate']:>10.1%} {e['fpr']:>8.1%} "
+              f"{e['net_discrimination']:>8.1%} {ci:>22}  {e['std_score']:>6.3f}")
 
     print("\n  McNemar pairwise tests (Bonferroni-corrected at p<0.017):")
     for key, v in exp1["_mcnemar"].items():
@@ -1136,10 +1157,11 @@ def print_summary(all_metrics: dict):
         print(f"    {MODEL_LABELS[ma]} vs {MODEL_LABELS[mb]}: p={v['p_value']:.3e}  {v['sig']}")
 
     print("\nCAUSALITY EXP2 (Localization):")
-    print(f"  {'Judge':<20} {'Exact':>8} {'Detect':>8} {'MAE(all)':>9} {'MAE(det)':>9} {'W@1(det)':>9} {'W@2(det)':>9}")
+    print(f"  {'Judge':<20} {'Exact':>8} {'Detect':>8} {'FPR':>8} {'MAE(all)':>9} {'MAE(det)':>9} {'W@1(det)':>9} {'W@2(det)':>9}")
     for m in MODELS:
         e = exp2[m]
         print(f"  {MODEL_LABELS[m]:<20} {e['exact_match']:>8.1%} {e['detection_rate']:>8.1%} "
+              f"{e['fpr']:>8.1%} "
               f"{e['mae']:>9.2f} {e['mae_detected']:>9.2f} "
               f"{e['within_k'][1]:>9.1%} {e['within_k'][2]:>9.1%}")
 
