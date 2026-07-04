@@ -13,14 +13,17 @@ import seaborn as sns
 from collections import Counter
 from difflib import SequenceMatcher
 
+from c2faith.io_utils import load_jsonl
+from c2faith.ablation_features import (
+    classify_edit,
+    edit_similarity as edit_sim,
+    math_symbol_density as math_density,
+)
+
 OUT_DIR = "ablation_output"
 os.makedirs(f"{OUT_DIR}/figures", exist_ok=True)
 sns.set_theme(style="whitegrid", font_scale=1.6)
 plt.rcParams["figure.dpi"] = 150
-
-def load_jsonl(path):
-    with open(path) as f:
-        return [json.loads(line) for line in f]
 
 MODELS = ["o4-mini", "gpt-4.1", "DeepSeek-V3.1"]
 exp1, exp2 = {}, {}
@@ -114,13 +117,6 @@ print("Saved crossmodel_agreement_corrected.png")
 print("\n=== Universally hard examples (Exp1: all 3 wrong) ===")
 all_wrong = df_cross1[df_cross1["n_correct"] == 0]
 all_right = df_cross1[df_cross1["n_correct"] == 3]
-
-def edit_sim(a, b):
-    return SequenceMatcher(None, a, b).ratio()
-
-def math_density(text):
-    math_chars = set("0123456789+-*/=^(){}[]<>\\$")
-    return sum(1 for c in text if c in math_chars) / max(len(text), 1)
 
 print(f"All 3 wrong: {len(all_wrong)}")
 print(f"All 3 correct: {len(all_right)}")
@@ -265,24 +261,6 @@ print(f"Edit similarity: correct={df_cross1.loc[df_cross1['o4-mini_correct']].ap
       f"wrong={df_cross1.loc[~df_cross1['o4-mini_correct']].apply(lambda r: edit_sim(r['original_step'], r['negated_step']), axis=1).mean():.3f}")
 
 # o4-mini wrong by edit type
-from difflib import SequenceMatcher
-def classify_edit(original, negated):
-    sim = SequenceMatcher(None, original.lower(), negated.lower()).ratio()
-    orig_nums = set(re.findall(r"-?\d+\.?\d*", original))
-    neg_nums = set(re.findall(r"-?\d+\.?\d*", negated))
-    orig_ops = re.findall(r"[+\-*/=<>]", original)
-    neg_ops = re.findall(r"[+\-*/=<>]", negated)
-    if sim > 0.9 and orig_nums != neg_nums and orig_ops == neg_ops:
-        return "numeric_swap"
-    elif sim > 0.9 and orig_ops != neg_ops:
-        return "operator_swap"
-    elif sim > 0.8:
-        return "minor_rewrite"
-    elif sim > 0.5:
-        return "moderate_rewrite"
-    else:
-        return "major_rewrite"
-
 o4_exp1_data = exp1["o4-mini"]
 type_stats = Counter()
 type_correct = Counter()

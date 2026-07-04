@@ -25,6 +25,15 @@ from collections import Counter
 from sklearn.feature_extraction.text import TfidfVectorizer
 from difflib import SequenceMatcher
 
+from c2faith.io_utils import load_jsonl
+from c2faith.ablation_features import (
+    classify_edit,
+    edit_similarity,
+    extract_ngrams,
+    math_symbol_density,
+    word_count,
+)
+
 OUT_DIR = "ablation_output"
 os.makedirs(OUT_DIR, exist_ok=True)
 os.makedirs(f"{OUT_DIR}/figures", exist_ok=True)
@@ -35,10 +44,6 @@ plt.rcParams["figure.dpi"] = 150
 # ============================================================
 # 1. Load data
 # ============================================================
-def load_jsonl(path):
-    with open(path) as f:
-        return [json.loads(line) for line in f]
-
 MODELS = ["o4-mini", "gpt-4.1", "DeepSeek-V3.1"]
 exp1, exp2 = {}, {}
 for m in MODELS:
@@ -46,26 +51,8 @@ for m in MODELS:
     exp2[m] = load_jsonl(f"causality_judge_outputs/faithfulness_causality_{m}_exp2_judged.jsonl")
 
 # ============================================================
-# 2. Feature extraction helpers
+# 2. Feature extraction helpers (imported from c2faith.ablation_features)
 # ============================================================
-def math_symbol_density(text):
-    """Fraction of characters that are math-related."""
-    math_chars = set("0123456789+-*/=^(){}[]<>\\$")
-    if len(text) == 0:
-        return 0
-    return sum(1 for c in text if c in math_chars) / len(text)
-
-def edit_similarity(original, negated):
-    """SequenceMatcher ratio between original and negated step."""
-    return SequenceMatcher(None, original, negated).ratio()
-
-def word_count(text):
-    return len(text.split())
-
-def extract_ngrams(text, n=2):
-    """Extract word n-grams from text."""
-    words = re.findall(r"[a-zA-Z]+", text.lower())
-    return [" ".join(words[i:i+n]) for i in range(len(words)-n+1)]
 
 # ============================================================
 # 3. Build DataFrames for o4-mini
@@ -424,35 +411,6 @@ if len(hard_df) > 0:
 # 9. ANALYSIS F: Edit-type categorization
 # ============================================================
 print("\n=== Analysis F: Edit-type categorization ===")
-
-def classify_edit(original, negated):
-    """Heuristic classification of the type of negation performed."""
-    orig_lower = original.lower()
-    neg_lower = negated.lower()
-
-    # Numeric change
-    orig_nums = set(re.findall(r"-?\d+\.?\d*", original))
-    neg_nums = set(re.findall(r"-?\d+\.?\d*", negated))
-    num_changed = orig_nums != neg_nums
-
-    # Operator change (+ to -, * to /, etc.)
-    orig_ops = re.findall(r"[+\-*/=<>]", original)
-    neg_ops = re.findall(r"[+\-*/=<>]", negated)
-    op_changed = orig_ops != neg_ops
-
-    # Word swap / reorder
-    sim = SequenceMatcher(None, orig_lower, neg_lower).ratio()
-
-    if sim > 0.9 and num_changed and not op_changed:
-        return "numeric_swap"
-    elif sim > 0.9 and op_changed:
-        return "operator_swap"
-    elif sim > 0.8:
-        return "minor_rewrite"
-    elif sim > 0.5:
-        return "moderate_rewrite"
-    else:
-        return "major_rewrite"
 
 df1_o4["edit_type"] = df1_o4.apply(
     lambda r: classify_edit(r["original_step"], r["negated_step"]), axis=1)
