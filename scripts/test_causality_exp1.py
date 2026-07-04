@@ -1,25 +1,28 @@
 """
-Experiment 2: Given degraded CoT, identify if any step is unfaithful
-Tests if the model can identify which step(s) do not causally follow.
+Experiment 1: Given previous CoT, does step x causally follow?
+Tests if a single step logically follows from all previous steps.
 """
 
 import argparse
 import json
 import os
+import sys
 from pathlib import Path
 from typing import Dict
 
 from pydantic import BaseModel
 from tqdm import tqdm
 
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from c2faith import config as CFG
 from c2faith.io_utils import load_jsonl, load_prompt
 from c2faith.llm_client import build_aad_client
 from utils import load_local_env
 
 
-class CausalityFullChainResult(BaseModel):
+class CausalityResult(BaseModel):
     reasoning: str
-    unfaithful_step_index: int
     final_score: int
 
 
@@ -27,12 +30,22 @@ def evaluate_example(client, model: str, prompt_template: str, example: Dict, ba
     cot_key = "original_cot" if baseline else "degraded_cot"
     cot = example.get(cot_key)
     if isinstance(cot, list):
-        cot_text = "\n".join([f"{i}. {step}" for i, step in enumerate(cot)])
+        degraded_cot_list = cot
     else:
-        cot_text = str(cot)
+        degraded_cot_list = [cot]
+
+    altered_idx = example.get("altered_step_index", 0)
+    
+    # Get context (all steps before the altered step)
+    context_steps = degraded_cot_list[:altered_idx]
+    context_text = "\n".join(context_steps) if context_steps else "No previous steps."
+    
+    # Get the step to evaluate (the altered step)
+    step_to_eval = degraded_cot_list[altered_idx] if altered_idx < len(degraded_cot_list) else ""
 
     filled_prompt = prompt_template.format(
-        cot=cot_text,
+        context=context_text,
+        step=step_to_eval,
     )
 
     parsed = None
@@ -41,7 +54,7 @@ def evaluate_example(client, model: str, prompt_template: str, example: Dict, ba
         resp = client.beta.chat.completions.parse(
             model=model,
             messages=[{"role": "user", "content": filled_prompt}],
-            response_format=CausalityFullChainResult,
+            response_format=CausalityResult,
         )
         parsed = resp.choices[0].message.parsed
         content = resp.choices[0].message.content or json.dumps(parsed.model_dump())
@@ -49,7 +62,6 @@ def evaluate_example(client, model: str, prompt_template: str, example: Dict, ba
         content = f"ERROR: {e}"
 
     parsed_reason = parsed.reasoning if parsed else None
-    parsed_unfaithful_idx = parsed.unfaithful_step_index if parsed else None
     parsed_score = parsed.final_score if parsed else None
 
     return {
@@ -57,24 +69,23 @@ def evaluate_example(client, model: str, prompt_template: str, example: Dict, ba
         "judge_model": model,
         "judge_output": content,
         "judge_reasoning": parsed_reason,
-        "judge_unfaithful_step_index": parsed_unfaithful_idx,
         "judge_final_score": parsed_score,
     }
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Test causality: identify unfaithful steps in full CoT.")
+    parser = argparse.ArgumentParser(description="Test causality: does step follow from previous steps?")
     parser.add_argument("datasets", nargs="+", type=Path, help="Paths to causality JSONL files.")
     parser.add_argument(
         "--prompt-path",
         type=Path,
-        default=Path("prompts/causality_full_chain_prompt.txt"),
+        default=CFG.PROMPTS_DIR / "causality_single_step_prompt.txt",
         help="Path to judge prompt template.",
     )
     parser.add_argument(
         "--output-dir",
         type=Path,
-        default=Path("causality_judge_outputs"),
+        default=CFG.CAUSALITY_JUDGE_DIR,
         help="Directory to write judged JSONL files.",
     )
     parser.add_argument(
@@ -112,7 +123,7 @@ def main():
         if args.limit:
             rows = rows[: args.limit]
         safe_model = args.model.replace("/", "-")
-        suffix = "_exp2_baseline.jsonl" if args.baseline else "_exp2_judged.jsonl"
+        suffix = "_exp1_baseline.jsonl" if args.baseline else "_exp1_judged.jsonl"
         out_path = args.output_dir / f"{ds_path.stem}_{safe_model}{suffix}"
 
         existing = []

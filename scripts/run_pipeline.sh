@@ -23,24 +23,26 @@ fi
 echo "Repo:        $REPO"
 echo "Interpreter: $PY"
 
+SCRIPTS="$REPO/scripts"
+DATASETS="$REPO/datasets"
 MODELS=("gpt-4.1" "DeepSeek-V3.1" "o4-mini")
 LEVELS=(10 30 50 70)
-CAUSALITY_DATA="faithfulness_causality.jsonl"
+CAUSALITY_DATA="$DATASETS/faithfulness_causality.jsonl"
 
 run_causality() {
   echo "== Causality judging (Exp1/Exp2, judged + baseline) =="
   for model in "${MODELS[@]}"; do
-    "$PY" test_causality_exp1.py "$CAUSALITY_DATA" --model "$model"
-    "$PY" test_causality_exp1.py "$CAUSALITY_DATA" --model "$model" --baseline
-    "$PY" test_causality_exp2.py "$CAUSALITY_DATA" --model "$model"
-    "$PY" test_causality_exp2.py "$CAUSALITY_DATA" --model "$model" --baseline
+    "$PY" "$SCRIPTS/test_causality_exp1.py" "$CAUSALITY_DATA" --model "$model"
+    "$PY" "$SCRIPTS/test_causality_exp1.py" "$CAUSALITY_DATA" --model "$model" --baseline
+    "$PY" "$SCRIPTS/test_causality_exp2.py" "$CAUSALITY_DATA" --model "$model"
+    "$PY" "$SCRIPTS/test_causality_exp2.py" "$CAUSALITY_DATA" --model "$model" --baseline
   done
 }
 
 run_coverage_gt() {
   echo "== Coverage ground-truth generation (GPT-4.1) =="
   for lvl in "${LEVELS[@]}"; do
-    "$PY" generate_coverage_gt.py "faithfulness_coverage_${lvl}.jsonl" --model gpt-4.1
+    "$PY" "$SCRIPTS/generate_coverage_gt.py" "$DATASETS/faithfulness_coverage_${lvl}.jsonl" --model gpt-4.1
   done
 }
 
@@ -48,14 +50,14 @@ run_coverage_judge() {
   echo "== Coverage judging (all models x all levels) =="
   for lvl in "${LEVELS[@]}"; do
     for model in "${MODELS[@]}"; do
-      "$PY" test_coverage.py "faithfulness_coverage_${lvl}.jsonl" --model "$model"
+      "$PY" "$SCRIPTS/test_coverage.py" "$DATASETS/faithfulness_coverage_${lvl}.jsonl" --model "$model"
     done
   done
 }
 
 analyze() {
   echo "== Analysis (metrics, tables, figures) =="
-  "$PY" analyze_results.py
+  "$PY" "$SCRIPTS/analyze_results.py"
 }
 
 case "${1:-all}" in

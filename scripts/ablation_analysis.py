@@ -24,7 +24,11 @@ import seaborn as sns
 from collections import Counter
 from sklearn.feature_extraction.text import TfidfVectorizer
 from difflib import SequenceMatcher
+import sys
+from pathlib import Path as _Path
+sys.path.insert(0, str(_Path(__file__).resolve().parent.parent))
 
+from c2faith import config as CFG
 from c2faith.io_utils import load_jsonl
 from c2faith.ablation_features import (
     classify_edit,
@@ -34,7 +38,7 @@ from c2faith.ablation_features import (
     word_count,
 )
 
-OUT_DIR = "ablation_output"
+OUT_DIR = str(CFG.ABLATION_OUT_DIR)
 os.makedirs(OUT_DIR, exist_ok=True)
 os.makedirs(f"{OUT_DIR}/figures", exist_ok=True)
 
@@ -47,8 +51,8 @@ plt.rcParams["figure.dpi"] = 150
 MODELS = ["o4-mini", "gpt-4.1", "DeepSeek-V3.1"]
 exp1, exp2 = {}, {}
 for m in MODELS:
-    exp1[m] = load_jsonl(f"causality_judge_outputs/faithfulness_causality_{m}_exp1_judged.jsonl")
-    exp2[m] = load_jsonl(f"causality_judge_outputs/faithfulness_causality_{m}_exp2_judged.jsonl")
+    exp1[m] = load_jsonl(CFG.CAUSALITY_JUDGE_DIR / f"faithfulness_causality_{m}_exp1_judged.jsonl")
+    exp2[m] = load_jsonl(CFG.CAUSALITY_JUDGE_DIR / f"faithfulness_causality_{m}_exp2_judged.jsonl")
 
 # ============================================================
 # 2. Feature extraction helpers (imported from c2faith.ablation_features)

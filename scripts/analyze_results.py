@@ -2,8 +2,12 @@
 C²-Faith: Complete Research Analysis
 Generates all metrics, tables, and visualizations for the faithfulness benchmarking paper.
 
-Run: source .venv/bin/activate && python analyze_results.py
+Run: source .venv/bin/activate && python scripts/analyze_results.py
 """
+
+import sys as _sys
+from pathlib import Path as _Path
+_sys.path.insert(0, str(_Path(__file__).resolve().parent.parent))
 
 import matplotlib
 matplotlib.use("Agg")  # Must be before any pyplot import
@@ -21,6 +25,13 @@ import seaborn as sns
 from scipy import stats
 
 from c2faith import fpr as fpr_mod
+from c2faith.config import (
+    ANALYSIS_OUT_DIR,
+    CAUSALITY_JUDGE_DIR,
+    COVERAGE_GT_DIR,
+    COVERAGE_JUDGE_DIR,
+    ROOT as REPO_ROOT,
+)
 
 warnings.filterwarnings("ignore", category=UserWarning)
 
@@ -28,8 +39,8 @@ warnings.filterwarnings("ignore", category=UserWarning)
 # CONSTANTS
 # ──────────────────────────────────────────────────────────────────────────────
 
-ROOT = Path(__file__).resolve().parent
-OUT_DIR = ROOT / "analysis_output"
+ROOT = REPO_ROOT
+OUT_DIR = ANALYSIS_OUT_DIR
 
 MODELS = ["gpt-4.1", "DeepSeek-V3.1", "o4-mini"]
 MODEL_LABELS = {
@@ -74,7 +85,7 @@ def load_exp1_data() -> dict:
     """Returns {model: [450 records]} for Causality Exp1."""
     data = {}
     for model in MODELS:
-        path = ROOT / "causality_judge_outputs" / f"faithfulness_causality_{model}_exp1_judged.jsonl"
+        path = CAUSALITY_JUDGE_DIR / f"faithfulness_causality_{model}_exp1_judged.jsonl"
         data[model] = load_jsonl(path)
         print(f"  Exp1 {MODEL_LABELS[model]}: {len(data[model])} records")
     return data
@@ -84,7 +95,7 @@ def load_exp2_data() -> dict:
     """Returns {model: [450 records]} for Causality Exp2."""
     data = {}
     for model in MODELS:
-        path = ROOT / "causality_judge_outputs" / f"faithfulness_causality_{model}_exp2_judged.jsonl"
+        path = CAUSALITY_JUDGE_DIR / f"faithfulness_causality_{model}_exp2_judged.jsonl"
         data[model] = load_jsonl(path)
         print(f"  Exp2 {MODEL_LABELS[model]}: {len(data[model])} records")
     return data
@@ -97,7 +108,7 @@ def load_coverage_data() -> dict:
         data[level] = {}
         for model in MODELS:
             # Construct filename explicitly (never glob) to skip judged2.jsonl
-            path = ROOT / "coverage_judge_outputs" / f"faithfulness_coverage_{level}_{model}_judged.jsonl"
+            path = COVERAGE_JUDGE_DIR / f"faithfulness_coverage_{level}_{model}_judged.jsonl"
             records = load_jsonl(path)
             data[level][model] = records
             valid = sum(1 for r in records if r.get("judge_final_score") is not None)
@@ -109,7 +120,7 @@ def load_coverage_gt_data() -> dict:
     """Returns {level: [records]}."""
     data = {}
     for level in COVERAGE_LEVELS:
-        path = ROOT / "coverage_gt_outputs" / f"faithfulness_coverage_{level}_gpt-4.1_gt.jsonl"
+        path = COVERAGE_GT_DIR / f"faithfulness_coverage_{level}_gpt-4.1_gt.jsonl"
         records = load_jsonl(path)
         data[level] = records
         valid = sum(1 for r in records if r.get("judge_final_score") is not None)

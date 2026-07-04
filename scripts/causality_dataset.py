@@ -1,13 +1,17 @@
 import os
 import random
+import sys
 from pathlib import Path
 
 from tqdm import tqdm
 
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from c2faith import config as CFG
 from c2faith.llm_client import build_key_client
 from utils import load_local_env, load_perfect_chains, save_jsonl
 
-ROOT = Path(__file__).resolve().parent
+ROOT = Path(__file__).resolve().parent.parent
 
 
 def resolve_path(path_value: str) -> Path:
@@ -21,7 +25,7 @@ AZURE_ENDPOINT = os.getenv("AZURE_ENDPOINT", "")
 AZURE_API_KEY = os.getenv("AZURE_API_KEY", "")
 API_VERSION = os.getenv("API_VERSION", "2025-01-01-preview")
 DEPLOYMENT_NAME = os.getenv("DEPLOYMENT_NAME", "gpt-4.1")
-CAUSALITY_OUTPUT = os.getenv("CAUSALITY_OUTPUT", "faithfulness_causality.jsonl")
+CAUSALITY_OUTPUT = os.getenv("CAUSALITY_OUTPUT", str(CFG.DATASETS_DIR / "faithfulness_causality.jsonl"))
 CAUSALITY_SAMPLE_SIZE = int(os.getenv("CAUSALITY_SAMPLE_SIZE", "50"))
 PRM_SPLIT = os.getenv("PRM_SPLIT", "train")
 MIN_PERFECT_STEPS = int(os.getenv("MIN_PERFECT_STEPS", "5"))
@@ -127,6 +131,7 @@ def main():
     causality_data = generate_causality_dataset(
         perfect_chains, client, prompt_template, num_samples=CAUSALITY_SAMPLE_SIZE
     )
+    Path(CAUSALITY_OUTPUT).parent.mkdir(parents=True, exist_ok=True)
     save_jsonl(causality_data, CAUSALITY_OUTPUT)
 
 

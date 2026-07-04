@@ -7,10 +7,10 @@ analyze_results.compute_exp2_metrics, then re-renders the grouped bar chart with
 the overlapping value labels fixed (labels rotated vertical + wider figure).
 
 Output goes to a NEW subfolder so the original figure is left untouched:
-    llm_judge_faithfulness_paper (2)/figures_fixed/causality_exp2_metrics_comparison.png
+    paper/figures_fixed/causality_exp2_metrics_comparison.png
 
 Run:
-    .venv_plot/bin/python regen_exp2_metrics_plot.py
+    .venv_plot/bin/python scripts/regen_exp2_metrics_plot.py
 """
 
 import json
@@ -22,8 +22,8 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
 # ── Constants copied from analyze_results.py (kept in sync, not imported) ──────
-ROOT = Path(__file__).resolve().parent
-OUT_DIR = ROOT / "llm_judge_faithfulness_paper (2)" / "figures_fixed"
+ROOT = Path(__file__).resolve().parent.parent
+OUT_DIR = ROOT / "paper" / "figures_fixed"
 
 MODELS = ["gpt-4.1", "DeepSeek-V3.1", "o4-mini"]
 MODEL_LABELS = {
@@ -88,7 +88,7 @@ def main() -> None:
     metrics = {}
     print("=== Inputs: Exp 2 records loaded ===")
     for model in MODELS:
-        path = ROOT / "causality_judge_outputs" / f"faithfulness_causality_{model}_exp2_judged.jsonl"
+        path = ROOT / "outputs" / "causality_judge" / f"faithfulness_causality_{model}_exp2_judged.jsonl"
         records = load_jsonl(path)
         metrics[model] = compute_exp2_metrics(records)
         print(f"  {MODEL_LABELS[model]:>14}: {len(records)} records, "

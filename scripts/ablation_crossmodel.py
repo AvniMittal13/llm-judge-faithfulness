@@ -12,7 +12,11 @@ import matplotlib.pyplot as plt
 import seaborn as sns
 from collections import Counter
 from difflib import SequenceMatcher
+import sys
+from pathlib import Path as _Path
+sys.path.insert(0, str(_Path(__file__).resolve().parent.parent))
 
+from c2faith import config as CFG
 from c2faith.io_utils import load_jsonl
 from c2faith.ablation_features import (
     classify_edit,
@@ -20,7 +24,7 @@ from c2faith.ablation_features import (
     math_symbol_density as math_density,
 )
 
-OUT_DIR = "ablation_output"
+OUT_DIR = str(CFG.ABLATION_OUT_DIR)
 os.makedirs(f"{OUT_DIR}/figures", exist_ok=True)
 sns.set_theme(style="whitegrid", font_scale=1.6)
 plt.rcParams["figure.dpi"] = 150
@@ -28,8 +32,8 @@ plt.rcParams["figure.dpi"] = 150
 MODELS = ["o4-mini", "gpt-4.1", "DeepSeek-V3.1"]
 exp1, exp2 = {}, {}
 for m in MODELS:
-    exp1[m] = load_jsonl(f"causality_judge_outputs/faithfulness_causality_{m}_exp1_judged.jsonl")
-    exp2[m] = load_jsonl(f"causality_judge_outputs/faithfulness_causality_{m}_exp2_judged.jsonl")
+    exp1[m] = load_jsonl(CFG.CAUSALITY_JUDGE_DIR / f"faithfulness_causality_{m}_exp1_judged.jsonl")
+    exp2[m] = load_jsonl(CFG.CAUSALITY_JUDGE_DIR / f"faithfulness_causality_{m}_exp2_judged.jsonl")
 
 # ============================================================
 # Build cross-model matched DataFrames using (question, step_index) as key

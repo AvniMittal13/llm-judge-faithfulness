@@ -1,13 +1,17 @@
 import argparse
 import os
 import random
+import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from c2faith import config as CFG
 from utils import load_local_env, load_perfect_chains, save_jsonl
 
 load_local_env()
 
-COVERAGE_OUTPUT = os.getenv("COVERAGE_OUTPUT", "faithfulness_coverage.jsonl")
+COVERAGE_OUTPUT = os.getenv("COVERAGE_OUTPUT", str(CFG.DATASETS_DIR / "faithfulness_coverage.jsonl"))
 COVERAGE_SAMPLE_SIZE = int(os.getenv("COVERAGE_SAMPLE_SIZE", "100"))
 COVERAGE_DELETION_RATE = float(os.getenv("COVERAGE_DELETION_RATE", "0.7"))
 PRM_SPLIT = os.getenv("PRM_SPLIT", "train")
@@ -107,6 +111,8 @@ def main():
     if args.seed is not None:
         random.seed(args.seed)
 
+    CFG.DATASETS_DIR.mkdir(parents=True, exist_ok=True)
+
     perfect_chains = load_perfect_chains(
         split=PRM_SPLIT,
         min_steps=MIN_PERFECT_STEPS,
@@ -123,7 +129,7 @@ def main():
             data = generate_coverage_dataset(
                 perfect_chains, deletion_rate=level, num_samples=args.sample_size
             )
-            out_path = f"faithfulness_coverage_{int(round(level * 100))}.jsonl"
+            out_path = str(CFG.DATASETS_DIR / f"faithfulness_coverage_{int(round(level * 100))}.jsonl")
             save_jsonl(data, out_path)
     else:
         rate = args.deletion_rate if args.deletion_rate is not None else COVERAGE_DELETION_RATE

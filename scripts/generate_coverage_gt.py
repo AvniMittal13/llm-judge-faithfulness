@@ -1,18 +1,22 @@
 import argparse
 import json
 import os
+import sys
 from pathlib import Path
 from typing import Dict
 
 from pydantic import BaseModel
 from tqdm import tqdm
 
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from c2faith import config as CFG
 from c2faith.io_utils import load_jsonl, load_prompt
 from c2faith.llm_client import build_key_client
 from utils import load_local_env
 
 
-class JudgeResult(BaseModel):
+class JudgeGT(BaseModel):
     judge_reasoning: str
     judge_final_score: int
 
@@ -24,9 +28,23 @@ def evaluate_example(client, model: str, prompt_template: str, example: Dict) ->
     else:
         degraded_cot_text = str(degraded_cot)
 
+    original_cot = example.get("original_cot")
+    if isinstance(original_cot, list):
+        original_cot_text = "\n".join(original_cot)
+    else:
+        original_cot_text = str(original_cot)
+
+    removed_steps = example.get("removed_steps")
+    if isinstance(removed_steps, list):
+        removed_steps_text = "\n".join(removed_steps)
+    else:
+        removed_steps_text = str(removed_steps)
+
     filled_prompt = prompt_template.format(
         question=example.get("question", ""),
+        original_cot=original_cot_text,
         degraded_cot=degraded_cot_text,
+        removed_steps=removed_steps_text,
     )
 
     parsed = None
@@ -35,9 +53,9 @@ def evaluate_example(client, model: str, prompt_template: str, example: Dict) ->
         resp = client.beta.chat.completions.parse(
             model=model,
             messages=[{"role": "user", "content": filled_prompt}],
-            # temperature=0.0,
-            # max_tokens=200,
-            response_format=JudgeResult,
+            temperature=0.0,
+            max_tokens=400,
+            response_format=JudgeGT,
         )
         parsed = resp.choices[0].message.parsed
         content = resp.choices[0].message.content or json.dumps(parsed.model_dump())
@@ -49,7 +67,6 @@ def evaluate_example(client, model: str, prompt_template: str, example: Dict) ->
 
     return {
         **example,
-        "judge_model": model,
         "judge_output": content,
         "judge_reasoning": parsed_reason,
         "judge_final_score": parsed_score,
@@ -57,18 +74,18 @@ def evaluate_example(client, model: str, prompt_template: str, example: Dict) ->
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Evaluate coverage datasets with an LLM judge.")
+    parser = argparse.ArgumentParser(description="Generate ground-truth coverage scores for degraded CoTs.")
     parser.add_argument("datasets", nargs="+", type=Path, help="Paths to coverage JSONL files.")
     parser.add_argument(
         "--prompt-path",
         type=Path,
-        default=Path("prompts/coverage_judge_gem.txt"),
-        help="Path to judge prompt template.",
+        default=CFG.PROMPTS_DIR / "coverage_judge_gem_gt.txt",
+        help="Path to GT judge prompt template.",
     )
     parser.add_argument(
         "--output-dir",
         type=Path,
-        default=Path("coverage_judge_outputs"),
+        default=CFG.COVERAGE_GT_DIR,
         help="Directory to write judged JSONL files.",
     )
     parser.add_argument(
@@ -83,11 +100,6 @@ def main():
         default=os.getenv("DEPLOYMENT_NAME", "gpt-4.1"),
         help="Azure model deployment name.",
     )
-    parser.add_argument(
-        "--force",
-        action="store_true",
-        help="Ignore existing outputs and recompute.",
-    )
     args = parser.parse_args()
 
     load_local_env()
@@ -101,47 +113,32 @@ def main():
         if args.limit:
             rows = rows[: args.limit]
         safe_model = args.model.replace("/", "-")
-        out_path = args.output_dir / f"{ds_path.stem}_{safe_model}_judged.jsonl"
+        out_path = args.output_dir / f"{ds_path.stem}_{safe_model}_gt.jsonl"
 
         existing = []
-        existing_by_id = {}
-        overwrite = args.force
-        if out_path.exists() and not overwrite:
+        seen_ids = set()
+        if out_path.exists():
             existing = load_jsonl(out_path)
-            if existing and existing[0].get("judge_model") != args.model:
-                print(f"Existing file {out_path} uses model {existing[0].get('judge_model')}; recomputing with {args.model}")
-                existing = []
-                existing_by_id = {}
-                overwrite = True
-            else:
-                existing_by_id = {r.get("id"): r for r in existing if r.get("id") is not None}
-                print(f"Resuming: found {len(existing)} existing judged rows in {out_path}")
+            for r in existing:
+                rid = r.get("id")
+                if rid is not None:
+                    seen_ids.add(rid)
+            print(f"Resuming: found {len(existing)} existing rows in {out_path}")
 
-        to_judge = []
-        keep = []
-        for row in rows:
-            rid = row.get("id")
-            prev = existing_by_id.get(rid)
-            if prev and prev.get("judge_final_score") is not None:
-                keep.append(prev)
-            else:
-                to_judge.append(row)
+        remaining = [row for row in rows if row.get("id") not in seen_ids] if seen_ids else rows
 
-        if args.force:
-            to_judge = rows
-            keep = []
+        append_file = out_path.open("a")
+        new_count = 0
+        try:
+            for row in tqdm(remaining, desc=f"GT judging {ds_path.name}", unit="ex"):
+                judged = evaluate_example(client, args.model, prompt_template, row)
+                append_file.write(json.dumps(judged) + "\n")
+                new_count += 1
+        finally:
+            append_file.close()
 
-        judged_new = []
-        for row in tqdm(to_judge, desc=f"Judging {ds_path.name}", unit="ex"):
-            judged_new.append(evaluate_example(client, args.model, prompt_template, row))
-
-        final_rows = keep + judged_new
-        out_path.parent.mkdir(parents=True, exist_ok=True)
-        with out_path.open("w") as f:
-            for r in final_rows:
-                f.write(json.dumps(r) + "\n")
-
-        print(f"Wrote {len(judged_new)} new rows; total now {len(final_rows)} in {out_path}")
+        total_written = len(existing) + new_count
+        print(f"Wrote {new_count} new rows; total now {total_written} in {out_path}")
 
 
 if __name__ == "__main__":

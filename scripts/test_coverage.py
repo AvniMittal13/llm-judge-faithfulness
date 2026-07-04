@@ -1,47 +1,36 @@
-"""
-Experiment 1: Given previous CoT, does step x causally follow?
-Tests if a single step logically follows from all previous steps.
-"""
-
 import argparse
 import json
 import os
+import sys
 from pathlib import Path
 from typing import Dict
 
 from pydantic import BaseModel
 from tqdm import tqdm
 
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from c2faith import config as CFG
 from c2faith.io_utils import load_jsonl, load_prompt
-from c2faith.llm_client import build_aad_client
+from c2faith.llm_client import build_key_client
 from utils import load_local_env
 
 
-class CausalityResult(BaseModel):
-    reasoning: str
-    final_score: int
+class JudgeResult(BaseModel):
+    judge_reasoning: str
+    judge_final_score: int
 
 
-def evaluate_example(client, model: str, prompt_template: str, example: Dict, baseline: bool = False) -> Dict:
-    cot_key = "original_cot" if baseline else "degraded_cot"
-    cot = example.get(cot_key)
-    if isinstance(cot, list):
-        degraded_cot_list = cot
+def evaluate_example(client, model: str, prompt_template: str, example: Dict) -> Dict:
+    degraded_cot = example.get("degraded_cot")
+    if isinstance(degraded_cot, list):
+        degraded_cot_text = "\n".join(degraded_cot)
     else:
-        degraded_cot_list = [cot]
-
-    altered_idx = example.get("altered_step_index", 0)
-    
-    # Get context (all steps before the altered step)
-    context_steps = degraded_cot_list[:altered_idx]
-    context_text = "\n".join(context_steps) if context_steps else "No previous steps."
-    
-    # Get the step to evaluate (the altered step)
-    step_to_eval = degraded_cot_list[altered_idx] if altered_idx < len(degraded_cot_list) else ""
+        degraded_cot_text = str(degraded_cot)
 
     filled_prompt = prompt_template.format(
-        context=context_text,
-        step=step_to_eval,
+        question=example.get("question", ""),
+        degraded_cot=degraded_cot_text,
     )
 
     parsed = None
@@ -50,15 +39,17 @@ def evaluate_example(client, model: str, prompt_template: str, example: Dict, ba
         resp = client.beta.chat.completions.parse(
             model=model,
             messages=[{"role": "user", "content": filled_prompt}],
-            response_format=CausalityResult,
+            # temperature=0.0,
+            # max_tokens=200,
+            response_format=JudgeResult,
         )
         parsed = resp.choices[0].message.parsed
         content = resp.choices[0].message.content or json.dumps(parsed.model_dump())
     except Exception as e:
         content = f"ERROR: {e}"
 
-    parsed_reason = parsed.reasoning if parsed else None
-    parsed_score = parsed.final_score if parsed else None
+    parsed_reason = parsed.judge_reasoning if parsed else None
+    parsed_score = parsed.judge_final_score if parsed else None
 
     return {
         **example,
@@ -70,18 +61,18 @@ def evaluate_example(client, model: str, prompt_template: str, example: Dict, ba
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Test causality: does step follow from previous steps?")
-    parser.add_argument("datasets", nargs="+", type=Path, help="Paths to causality JSONL files.")
+    parser = argparse.ArgumentParser(description="Evaluate coverage datasets with an LLM judge.")
+    parser.add_argument("datasets", nargs="+", type=Path, help="Paths to coverage JSONL files.")
     parser.add_argument(
         "--prompt-path",
         type=Path,
-        default=Path("prompts/causality_single_step_prompt.txt"),
+        default=CFG.PROMPTS_DIR / "coverage_judge_gem.txt",
         help="Path to judge prompt template.",
     )
     parser.add_argument(
         "--output-dir",
         type=Path,
-        default=Path("causality_judge_outputs"),
+        default=CFG.COVERAGE_JUDGE_DIR,
         help="Directory to write judged JSONL files.",
     )
     parser.add_argument(
@@ -101,16 +92,11 @@ def main():
         action="store_true",
         help="Ignore existing outputs and recompute.",
     )
-    parser.add_argument(
-        "--baseline",
-        action="store_true",
-        help="Run on original_cot (unperturbed) to measure false positive rate.",
-    )
     args = parser.parse_args()
 
     load_local_env()
     prompt_template = load_prompt(args.prompt_path)
-    client = build_aad_client(args.model)
+    client = build_key_client(args.model)
 
     args.output_dir.mkdir(parents=True, exist_ok=True)
 
@@ -119,8 +105,7 @@ def main():
         if args.limit:
             rows = rows[: args.limit]
         safe_model = args.model.replace("/", "-")
-        suffix = "_exp1_baseline.jsonl" if args.baseline else "_exp1_judged.jsonl"
-        out_path = args.output_dir / f"{ds_path.stem}_{safe_model}{suffix}"
+        out_path = args.output_dir / f"{ds_path.stem}_{safe_model}_judged.jsonl"
 
         existing = []
         existing_by_id = {}
@@ -152,7 +137,7 @@ def main():
 
         judged_new = []
         for row in tqdm(to_judge, desc=f"Judging {ds_path.name}", unit="ex"):
-            judged_new.append(evaluate_example(client, args.model, prompt_template, row, baseline=args.baseline))
+            judged_new.append(evaluate_example(client, args.model, prompt_template, row))
 
         final_rows = keep + judged_new
         out_path.parent.mkdir(parents=True, exist_ok=True)

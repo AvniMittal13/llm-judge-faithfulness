@@ -1,8 +1,9 @@
 from pathlib import Path
 from datasets import load_dataset, load_from_disk
 
-CACHE_DIR = Path('hf_cache')
-DATA_PATH = Path('data/prm800k_train')
+ROOT = Path(__file__).resolve().parent.parent
+CACHE_DIR = ROOT / 'hf_cache'
+DATA_PATH = ROOT / 'data' / 'prm800k_train'
 CACHE_DIR.mkdir(parents=True, exist_ok=True)
 DATA_PATH.parent.mkdir(parents=True, exist_ok=True)
 

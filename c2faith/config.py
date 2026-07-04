@@ -37,10 +37,19 @@ BOOTSTRAP_N = 1000
 RNG_SEED = 42
 FIGDPI = 300
 
-# ── Canonical input/output directories (match existing script defaults) ───────
-CAUSALITY_JUDGE_DIR = ROOT / "causality_judge_outputs"
-COVERAGE_JUDGE_DIR = ROOT / "coverage_judge_outputs"
-COVERAGE_GT_DIR = ROOT / "coverage_gt_outputs"
-ANALYSIS_OUT_DIR = ROOT / "analysis_output"
-ABLATION_OUT_DIR = ROOT / "ablation_output"
+# ── Canonical input/output directories ───────────────────────────────────────
+# Source data and generated datasets.
+PRM_DATA_DIR = ROOT / "data"          # PRM800K source (phase1_*.jsonl, cached HF)
+DATASETS_DIR = ROOT / "datasets"      # generated faithfulness_*.jsonl
 PROMPTS_DIR = ROOT / "prompts"
+
+# All judge/analysis outputs live under a single outputs/ tree.
+OUTPUTS_DIR = ROOT / "outputs"
+CAUSALITY_JUDGE_DIR = OUTPUTS_DIR / "causality_judge"
+COVERAGE_JUDGE_DIR = OUTPUTS_DIR / "coverage_judge"
+COVERAGE_GT_DIR = OUTPUTS_DIR / "coverage_gt"
+ANALYSIS_OUT_DIR = OUTPUTS_DIR / "analysis"
+ABLATION_OUT_DIR = OUTPUTS_DIR / "ablation"
+
+# Canonical paper source.
+PAPER_DIR = ROOT / "paper"
