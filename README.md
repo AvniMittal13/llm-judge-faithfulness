@@ -5,6 +5,12 @@ chain-of-thought reasoning, built from PRM800K. This repository contains the
 dataset construction, judging, and analysis code behind the C2-Faith paper
 (`llm_judge_faithfulness_paper (2)/main.tex`).
 
+**Paper:** [C2-Faith: Benchmarking LLM Judges for Causal and Coverage
+Faithfulness in Chain-of-Thought Reasoning](https://aclanthology.org/2026.gem-main.62/)
+(Mittal & Arike, GEM 2026) &nbsp;·&nbsp;
+[PDF](https://aclanthology.org/2026.gem-main.62.pdf) &nbsp;·&nbsp;
+[DOI: 10.18653/v1/2026.gem-main.62](https://doi.org/10.18653/v1/2026.gem-main.62)
+
 ## What it does
 
 Three evaluation tasks over controlled perturbations of verified reasoning chains:
@@ -109,3 +115,38 @@ tables in `analysis_output/tables/latex/`, and figures in
 (detection − FPR) are computed by `c2faith.fpr` from the `*_baseline.jsonl`
 files and appear in the Exp 1 / Exp 2 tables (e.g. Exp 1 FPR = 11.4 / 29.6 /
 10.4 % for GPT-4.1 / DeepSeek-V3.1 / o4-mini).
+
+## Citation
+
+If you use C2-Faith, please cite:
+
+> Avni Mittal and Rauno Arike. 2026. C2-Faith: Benchmarking LLM Judges for
+> Causal and Coverage Faithfulness in Chain-of-Thought Reasoning. In
+> *Proceedings of the Fifth Workshop on Generation, Evaluation and Metrics
+> (GEM)*, pages 678–691, San Diego, California, USA. Association for
+> Computational Linguistics.
+> [https://aclanthology.org/2026.gem-main.62/](https://aclanthology.org/2026.gem-main.62/)
+
+```bibtex
+@inproceedings{mittal-arike-2026-c2,
+    title = "{C}2-{F}aith: Benchmarking {LLM} Judges for Causal and Coverage Faithfulness in Chain-of-Thought Reasoning",
+    author = "Mittal, Avni  and
+      Arike, Rauno",
+    editor = "Mille, Simon  and
+      Gehrmann, Sebastian  and
+      Schmidtov{\'a}, Patr{\'i}cia  and
+      Du{\v{s}}ek, Ond{\v{r}}ej  and
+      Fadaee, Marzieh  and
+      Lo, Kyle  and
+      Santus, Enrico  and
+      Stanovsky, Gabriel",
+    booktitle = "Proceedings of the Fifth Workshop on Generation, Evaluation and Metrics (GEM)",
+    month = jul,
+    year = "2026",
+    address = "San Diego, California, USA",
+    publisher = "Association for Computational Linguistics",
+    url = "https://aclanthology.org/2026.gem-main.62/",
+    doi = "10.18653/v1/2026.gem-main.62",
+    pages = "678--691",
+}
+```
