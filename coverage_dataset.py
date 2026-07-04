@@ -1,3 +1,4 @@
+import argparse
 import os
 import random
 from pathlib import Path
@@ -8,6 +9,7 @@ load_local_env()
 
 COVERAGE_OUTPUT = os.getenv("COVERAGE_OUTPUT", "faithfulness_coverage.jsonl")
 COVERAGE_SAMPLE_SIZE = int(os.getenv("COVERAGE_SAMPLE_SIZE", "100"))
+COVERAGE_DELETION_RATE = float(os.getenv("COVERAGE_DELETION_RATE", "0.7"))
 PRM_SPLIT = os.getenv("PRM_SPLIT", "train")
 MIN_PERFECT_STEPS = int(os.getenv("MIN_PERFECT_STEPS", "5"))
 MAX_PERFECT_STEPS = os.getenv("MAX_PERFECT_STEPS")
@@ -21,11 +23,17 @@ if DATASET_PATH is None and DATASET_DIR_ENV:
     DATASET_PATH = Path(DATASET_DIR_ENV)
 
 
-def generate_coverage_dataset(chains, num_samples=COVERAGE_SAMPLE_SIZE):
-    """Create low-coverage examples by removing mid-band steps with rating 1."""
+def generate_coverage_dataset(chains, deletion_rate=COVERAGE_DELETION_RATE, num_samples=COVERAGE_SAMPLE_SIZE):
+    """Create low-coverage examples by removing a fraction of mid-band rating-1 steps.
+
+    ``deletion_rate`` is the fraction of eligible (middle-region, rating-1) steps
+    to remove. This was previously hard-coded to 0.7, which meant the generator
+    could not reproduce the committed multi-level datasets
+    (``faithfulness_coverage_{10,30,50,70}.jsonl``); it is now a parameter.
+    """
     dataset = []
     sample_size = min(num_samples, len(chains))
-    print(f"Generating {sample_size} Coverage samples...")
+    print(f"Generating {sample_size} Coverage samples (deletion rate {deletion_rate:.0%})...")
 
     selected_chains = random.sample(chains, sample_size)
 
@@ -43,7 +51,7 @@ def generate_coverage_dataset(chains, num_samples=COVERAGE_SAMPLE_SIZE):
         if not candidate_indices:
             continue
 
-        remove_count = max(1, int(len(candidate_indices) * 0.7))
+        remove_count = max(1, int(len(candidate_indices) * deletion_rate))
         remove_indices = set(random.sample(candidate_indices, remove_count))
 
         degraded_steps = [s for idx, s in enumerate(steps) if idx not in remove_indices]
@@ -65,7 +73,40 @@ def generate_coverage_dataset(chains, num_samples=COVERAGE_SAMPLE_SIZE):
     return dataset
 
 
+def build_arg_parser():
+    parser = argparse.ArgumentParser(
+        description="Generate coverage (step-deletion) datasets from perfect PRM800K chains."
+    )
+    parser.add_argument(
+        "--deletion-rate", type=float, default=None,
+        help="Single deletion rate as a fraction (e.g. 0.3). "
+             "Defaults to COVERAGE_DELETION_RATE / 0.7 for backward compatibility.",
+    )
+    parser.add_argument(
+        "--levels", type=float, nargs="+", default=None,
+        help="Generate one file per deletion level, each named "
+             "faithfulness_coverage_{int(level*100)}.jsonl (e.g. --levels 0.1 0.3 0.5 0.7).",
+    )
+    parser.add_argument(
+        "--sample-size", type=int, default=COVERAGE_SAMPLE_SIZE,
+        help="Number of perfect chains to sample per level.",
+    )
+    parser.add_argument(
+        "--output", type=Path, default=None,
+        help="Output path for single-rate mode (default COVERAGE_OUTPUT).",
+    )
+    parser.add_argument(
+        "--seed", type=int, default=None,
+        help="Optional RNG seed for reproducible sampling.",
+    )
+    return parser
+
+
 def main():
+    args = build_arg_parser().parse_args()
+    if args.seed is not None:
+        random.seed(args.seed)
+
     perfect_chains = load_perfect_chains(
         split=PRM_SPLIT,
         min_steps=MIN_PERFECT_STEPS,
@@ -77,8 +118,20 @@ def main():
         print("No perfect chains found! Check dataset structure.")
         return
 
-    coverage_data = generate_coverage_dataset(perfect_chains, num_samples=COVERAGE_SAMPLE_SIZE)
-    save_jsonl(coverage_data, COVERAGE_OUTPUT)
+    if args.levels:
+        for level in args.levels:
+            data = generate_coverage_dataset(
+                perfect_chains, deletion_rate=level, num_samples=args.sample_size
+            )
+            out_path = f"faithfulness_coverage_{int(round(level * 100))}.jsonl"
+            save_jsonl(data, out_path)
+    else:
+        rate = args.deletion_rate if args.deletion_rate is not None else COVERAGE_DELETION_RATE
+        out_path = args.output or COVERAGE_OUTPUT
+        data = generate_coverage_dataset(
+            perfect_chains, deletion_rate=rate, num_samples=args.sample_size
+        )
+        save_jsonl(data, out_path)
 
 
 if __name__ == "__main__":

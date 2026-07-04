@@ -2,8 +2,9 @@ import os
 import random
 from pathlib import Path
 
-from openai import AzureOpenAI
 from tqdm import tqdm
+
+from c2faith.llm_client import build_key_client
 from utils import load_local_env, load_perfect_chains, save_jsonl
 
 ROOT = Path(__file__).resolve().parent
@@ -40,13 +41,6 @@ def load_negation_prompt():
     if not NEGATION_PROMPT_PATH.exists():
         raise FileNotFoundError(f"Prompt file not found at {NEGATION_PROMPT_PATH}")
     return NEGATION_PROMPT_PATH.read_text().strip()
-
-
-def setup_client():
-    if not AZURE_ENDPOINT or not AZURE_API_KEY:
-        raise ValueError("Azure endpoint and API key must be set in the environment.")
-
-    return AzureOpenAI(azure_endpoint=AZURE_ENDPOINT, api_key=AZURE_API_KEY, api_version=API_VERSION)
 
 
 def negate_step_with_llm(client, step_text, context_before, prompt_template):
@@ -125,7 +119,7 @@ def main():
         return
 
     try:
-        client = setup_client()
+        client = build_key_client(DEPLOYMENT_NAME)
     except Exception as e:
         print(f"Skipping Causality generation: {e}")
         return
