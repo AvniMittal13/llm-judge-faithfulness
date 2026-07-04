@@ -1,0 +1,33 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "c2faith"
+version = "0.1.0"
+description = "C2-Faith: benchmarking LLM judges for causal and coverage faithfulness in chain-of-thought reasoning."
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "numpy>=2.0",
+    "pandas>=2.2",
+    "scipy>=1.11",
+    "matplotlib>=3.8",
+    "seaborn>=0.13",
+    "scikit-learn>=1.4",
+    "statsmodels>=0.14",
+    "openai>=1.40",
+    "azure-identity>=1.15",
+    "pydantic>=2.5",
+    "datasets>=2.18",
+    "tqdm>=4.66",
+]
+
+# Flat layout: the importable package lives at the repository root as `c2faith/`,
+# and `utils` remains as a backward-compatibility shim. The top-level experiment
+# scripts (test_*.py, analyze_results.py, *_dataset.py, ablation_*.py) are run
+# directly with `python <script>.py` and are intentionally not packaged as
+# importable modules (several execute on import by design).
+[tool.setuptools]
+packages = ["c2faith"]
+py-modules = ["utils"]

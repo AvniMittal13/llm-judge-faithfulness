@@ -7,9 +7,19 @@ __pycache__/
 env/
 venv/
 ENV/
+.venv/
+.venv_plot/
 *.egg-info/
 dist/
 build/
+
+# Local environment / secrets
+.env
+
+# Caches and scratch
+hf_cache/
+_baseline_tmp/
+_verify_tmp/
 
 # IDE
 .vscode/

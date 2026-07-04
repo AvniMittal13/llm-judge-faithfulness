@@ -1,0 +1,111 @@
+# C2-Faith
+
+Benchmarking LLM judges for **causal** and **coverage** faithfulness in
+chain-of-thought reasoning, built from PRM800K. This repository contains the
+dataset construction, judging, and analysis code behind the C2-Faith paper
+(`llm_judge_faithfulness_paper (2)/main.tex`).
+
+## What it does
+
+Three evaluation tasks over controlled perturbations of verified reasoning chains:
+
+| Task | Script | Output |
+|------|--------|--------|
+| Exp 1 – binary causal detection | [test_causality_exp1.py](test_causality_exp1.py) | `causality_judge_outputs/…_exp1_{judged,baseline}.jsonl` |
+| Exp 2 – causal step localization | [test_causality_exp2.py](test_causality_exp2.py) | `causality_judge_outputs/…_exp2_{judged,baseline}.jsonl` |
+| Coverage scoring (0–4) | [test_coverage.py](test_coverage.py) | `coverage_judge_outputs/…_judged.jsonl` |
+
+Ground-truth coverage labels come from [generate_coverage_gt.py](generate_coverage_gt.py).
+All metrics, tables, and figures are produced by [analyze_results.py](analyze_results.py).
+
+## Repository layout
+
+```
+c2faith/                     # shared library (importable, zero-install from repo root)
+  config.py                  # models, labels, colors, levels, canonical paths
+  io_utils.py                # load_jsonl / load_prompt
+  llm_client.py              # build_aad_client (token), build_key_client (API key)
+  prm800k.py                 # PRM800K loading + perfect-chain filtering
+  fpr.py                     # false-positive-rate computation (Exp1/Exp2 baselines)
+  ablation_features.py       # math-density / edit-similarity / classify_edit
+utils.py                     # backward-compat shim re-exporting c2faith.prm800k
+causality_dataset.py         # acausal-negation dataset generator
+coverage_dataset.py          # step-deletion dataset generator (parameterized rate)
+test_causality_exp1.py / _exp2.py / test_coverage.py / generate_coverage_gt.py
+analyze_results.py           # metrics + LaTeX tables + CSVs + figures
+ablation_analysis.py / ablation_crossmodel.py
+prompts/                     # judge + negation prompt templates
+data/                        # PRM800K source (phase1_*.jsonl, cached HF dataset)
+faithfulness_causality.jsonl, faithfulness_coverage_{10,30,50,70,90}.jsonl
+causality_judge_outputs/, coverage_judge_outputs/, coverage_gt_outputs/
+analysis_output/, ablation_output/
+scripts/run_pipeline.sh      # portable end-to-end runner
+llm_judge_faithfulness_paper (2)/   # canonical paper source
+archive/                     # superseded paper drafts and legacy scripts
+```
+
+## Setup
+
+```bash
+# create an environment (uv shown; venv/pip also works)
+uv venv --python 3.13 .venv
+uv pip install --python .venv/bin/python -r requirements.txt
+# or, as an editable install:  uv pip install -e .
+
+cp .env.example .env   # then fill in your Azure/DeepSeek credentials
+```
+
+The `c2faith` package is a flat (repo-root) package, so every script runs with
+**zero installation** as long as you invoke it from the repository root, e.g.
+`python test_causality_exp1.py …`.
+
+## Configuration
+
+Credentials and generation knobs are read from `.env` (see
+[.env.example](.env.example)). Two auth profiles are used:
+
+- **AAD token** (`AZURE_OPENAI_ENDPOINT`, `DEEPSEEK_ENDPOINT`): causality judges.
+- **API key** (`AZURE_ENDPOINT`, `AZURE_API_KEY`): coverage judge, GT generator,
+  and dataset generators.
+
+## Running experiments
+
+Individual stages (each resumes from existing outputs; `--force` recomputes):
+
+```bash
+# Causality judging (add --baseline for the unperturbed FPR runs)
+python test_causality_exp1.py faithfulness_causality.jsonl --model o4-mini
+python test_causality_exp2.py faithfulness_causality.jsonl --model o4-mini --baseline
+
+# Coverage judging + ground truth
+python generate_coverage_gt.py faithfulness_coverage_30.jsonl --model gpt-4.1
+python test_coverage.py faithfulness_coverage_30.jsonl --model DeepSeek-V3.1
+
+# Full analysis (metrics.json, LaTeX tables, CSVs, figures)
+python analyze_results.py
+```
+
+Or run the whole pipeline portably:
+
+```bash
+scripts/run_pipeline.sh all          # or: causality | coverage-gt | coverage | analyze
+```
+
+## Regenerating the datasets
+
+```bash
+python causality_dataset.py                                  # acausal negations
+python coverage_dataset.py --levels 0.1 0.3 0.5 0.7          # writes faithfulness_coverage_{10,30,50,70}.jsonl
+```
+
+The coverage deletion rate is a parameter (`--deletion-rate` / `--levels`); with
+no arguments the generator preserves its original single-file 0.7 behavior.
+
+## Reproducing the paper's numbers
+
+`python analyze_results.py` writes `analysis_output/metrics.json`, the LaTeX
+tables in `analysis_output/tables/latex/`, and figures in
+`analysis_output/figures/`. False-positive rate and net discrimination
+(detection − FPR) are computed by `c2faith.fpr` from the `*_baseline.jsonl`
+files and appear in the Exp 1 / Exp 2 tables (e.g. Exp 1 FPR = 11.4 / 29.6 /
+10.4 % for GPT-4.1 / DeepSeek-V3.1 / o4-mini).
