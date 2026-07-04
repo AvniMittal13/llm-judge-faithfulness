@@ -2,46 +2,14 @@ import argparse
 import json
 import os
 from pathlib import Path
-from typing import Dict, Iterable, List
+from typing import Dict
 
-from openai import AzureOpenAI, OpenAI
 from pydantic import BaseModel
 from tqdm import tqdm
 
+from c2faith.io_utils import load_jsonl, load_prompt
+from c2faith.llm_client import build_key_client
 from utils import load_local_env
-
-
-def load_jsonl(path: Path) -> List[Dict]:
-    with path.open() as f:
-        return [json.loads(line) for line in f]
-
-
-def save_jsonl(path: Path, rows: Iterable[Dict]):
-    with path.open("w") as f:
-        for row in rows:
-            f.write(json.dumps(row) + "\n")
-
-
-def setup_client(model: str):
-    azure_endpoint = os.getenv("AZURE_ENDPOINT", "")
-    azure_api_key = os.getenv("AZURE_API_KEY", "")
-    api_version = os.getenv("API_VERSION", "2025-01-01-preview")
-    if not azure_endpoint or not azure_api_key:
-        raise ValueError("Azure endpoint and API key must be set in the environment.")
-    
-    if "deepseek" in model.lower():
-        print("Using DeepSeek Azure OpenAI client settings.")
-        return OpenAI(
-            base_url=azure_endpoint+"openai/v1/",
-            api_key=azure_api_key,
-        )
-    return AzureOpenAI(azure_endpoint=azure_endpoint, api_key=azure_api_key, api_version=api_version)
-
-
-def load_prompt(path: Path) -> str:
-    if not path.exists():
-        raise FileNotFoundError(f"Prompt not found at {path}")
-    return path.read_text()
 
 
 class JudgeResult(BaseModel):
@@ -124,7 +92,7 @@ def main():
 
     load_local_env()
     prompt_template = load_prompt(args.prompt_path)
-    client = setup_client(args.model)
+    client = build_key_client(args.model)
 
     args.output_dir.mkdir(parents=True, exist_ok=True)
 

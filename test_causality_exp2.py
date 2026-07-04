@@ -7,58 +7,14 @@ import argparse
 import json
 import os
 from pathlib import Path
-from typing import Dict, Iterable, List
+from typing import Dict
 
-from openai import AzureOpenAI
-from azure.identity import DefaultAzureCredential, get_bearer_token_provider
 from pydantic import BaseModel
 from tqdm import tqdm
 
+from c2faith.io_utils import load_jsonl, load_prompt
+from c2faith.llm_client import build_aad_client
 from utils import load_local_env
-
-
-def load_jsonl(path: Path) -> List[Dict]:
-    with path.open() as f:
-        return [json.loads(line) for line in f]
-
-
-def save_jsonl(path: Path, rows: Iterable[Dict]):
-    with path.open("w") as f:
-        for row in rows:
-            f.write(json.dumps(row) + "\n")
-
-
-def setup_client(model: str):
-    api_version = os.getenv("AZURE_OPENAI_API_VERSION", "2025-01-01-preview")
-    credential = DefaultAzureCredential()
-    token_provider = get_bearer_token_provider(
-        credential, "https://cognitiveservices.azure.com/.default"
-    )
-
-    if "deepseek" in model.lower():
-        endpoint = os.getenv("DEEPSEEK_ENDPOINT", "")
-        # Strip /openai/v1/ suffix — AzureOpenAI appends its own path
-        for suffix in ("/openai/v1/", "/openai/v1"):
-            if endpoint.endswith(suffix):
-                endpoint = endpoint[: -len(suffix)]
-                break
-    else:
-        endpoint = os.getenv("AZURE_OPENAI_ENDPOINT", "")
-
-    if not endpoint:
-        raise ValueError("Endpoint must be set in .env")
-
-    return AzureOpenAI(
-        azure_endpoint=endpoint,
-        azure_ad_token_provider=token_provider,
-        api_version=api_version,
-    )
-
-
-def load_prompt(path: Path) -> str:
-    if not path.exists():
-        raise FileNotFoundError(f"Prompt not found at {path}")
-    return path.read_text()
 
 
 class CausalityFullChainResult(BaseModel):
@@ -147,7 +103,7 @@ def main():
 
     load_local_env()
     prompt_template = load_prompt(args.prompt_path)
-    client = setup_client(args.model)
+    client = build_aad_client(args.model)
 
     args.output_dir.mkdir(parents=True, exist_ok=True)
 
