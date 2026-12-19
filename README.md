@@ -11,6 +11,31 @@ Faithfulness in Chain-of-Thought Reasoning](https://aclanthology.org/2026.gem-ma
 [PDF](https://aclanthology.org/2026.gem-main.62.pdf) &nbsp;·&nbsp;
 [DOI: 10.18653/v1/2026.gem-main.62](https://doi.org/10.18653/v1/2026.gem-main.62)
 
+**Dataset:** [huggingface.co/datasets/AvniMittal13/C2-Faith](https://huggingface.co/datasets/AvniMittal13/C2-Faith)
+
+## Dataset
+
+The C2-Faith dataset is in [`datasets/`](datasets/) and on the
+[Hugging Face Hub](https://huggingface.co/datasets/AvniMittal13/C2-Faith).
+It is built from 450 verified reasoning chains from PRM800K (at least five
+steps, every step labelled +1 by human annotators).
+
+| File | Perturbation | Rows |
+|------|--------------|------|
+| `datasets/faithfulness_causality.jsonl` | one middle step replaced with a plausible but acausal rewrite | 450 |
+| `datasets/faithfulness_coverage_{10,30,50,70,90}.jsonl` | 10 to 90 percent of middle steps removed | 450 each |
+
+Each row has `id`, `type`, `question`, `original_cot`, `degraded_cot` and
+`label`. Causality rows also have `altered_step_index`, `original_step` and
+`negated_step`; coverage rows also have `removed_steps` and `removed_indices`.
+
+```python
+from datasets import load_dataset
+
+causality = load_dataset("AvniMittal13/C2-Faith", "causality", split="test")
+coverage_30 = load_dataset("AvniMittal13/C2-Faith", "coverage_30", split="test")
+```
+
 ## What it does
 
 Three evaluation tasks over controlled perturbations of verified reasoning chains:
@@ -120,9 +145,15 @@ LaTeX tables in `outputs/analysis/tables/latex/`, and figures in
 files and appear in the Exp 1 / Exp 2 tables (e.g. Exp 1 FPR = 11.4 / 29.6 /
 10.4 % for GPT-4.1 / DeepSeek-V3.1 / o4-mini).
 
+## License
+
+The code and the C2-Faith dataset are released under the [MIT License](LICENSE).
+The source chains come from [PRM800K](https://github.com/openai/prm800k),
+which is also released under the MIT License.
+
 ## Citation
 
-If you use C2-Faith, please cite:
+If you use C2-Faith, please cite our paper and PRM800K:
 
 > Avni Mittal and Rauno Arike. 2026. C2-Faith: Benchmarking LLM Judges for
 > Causal and Coverage Faithfulness in Chain-of-Thought Reasoning. In
@@ -152,5 +183,19 @@ If you use C2-Faith, please cite:
     url = "https://aclanthology.org/2026.gem-main.62/",
     doi = "10.18653/v1/2026.gem-main.62",
     pages = "678--691",
+}
+```
+
+> Hunter Lightman, Vineet Kosaraju, Yura Burda, Harri Edwards, Bowen Baker,
+> Teddy Lee, Jan Leike, John Schulman, Ilya Sutskever, and Karl Cobbe. 2023.
+> Let's Verify Step by Step. arXiv preprint arXiv:2305.20050.
+> [https://github.com/openai/prm800k](https://github.com/openai/prm800k)
+
+```bibtex
+@article{lightman2023lets,
+    title = {Let's Verify Step by Step},
+    author = {Lightman, Hunter and Kosaraju, Vineet and Burda, Yura and Edwards, Harri and Baker, Bowen and Lee, Teddy and Leike, Jan and Schulman, John and Sutskever, Ilya and Cobbe, Karl},
+    journal = {arXiv preprint arXiv:2305.20050},
+    year = {2023}
 }
 ```
