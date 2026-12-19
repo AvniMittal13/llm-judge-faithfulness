@@ -23,6 +23,16 @@ def load_jsonl(path: PathLike) -> List[Dict]:
     return records
 
 
+def row_key(row: Dict) -> str:
+    """Stable key for one example, used to resume runs and join results.
+
+    Each dataset file holds one example per PRM800K problem, so the question
+    text identifies a row. (Older files carried an ``id`` field, but it was
+    the PRM800K labeler id, shared by many rows, so it is not used.)
+    """
+    return row["question"]
+
+
 def load_prompt(path: PathLike) -> str:
     """Read a prompt template, raising a clear error if it is missing."""
     path = Path(path)
