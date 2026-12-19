@@ -63,7 +63,6 @@ def generate_coverage_dataset(chains, deletion_rate=COVERAGE_DELETION_RATE, num_
 
         dataset.append(
             {
-                "id": item.get("labeler") or f"cov_{random.randint(1000, 9999)}",
                 "type": "coverage_ablation",
                 "question": item["prompt"],
                 "original_cot": steps,

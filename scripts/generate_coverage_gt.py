@@ -11,7 +11,7 @@ from tqdm import tqdm
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from c2faith import config as CFG
-from c2faith.io_utils import load_jsonl, load_prompt
+from c2faith.io_utils import load_jsonl, load_prompt, row_key
 from c2faith.llm_client import build_key_client
 from utils import load_local_env
 
@@ -119,13 +119,10 @@ def main():
         seen_ids = set()
         if out_path.exists():
             existing = load_jsonl(out_path)
-            for r in existing:
-                rid = r.get("id")
-                if rid is not None:
-                    seen_ids.add(rid)
+            seen_ids = {row_key(r) for r in existing}
             print(f"Resuming: found {len(existing)} existing rows in {out_path}")
 
-        remaining = [row for row in rows if row.get("id") not in seen_ids] if seen_ids else rows
+        remaining = [row for row in rows if row_key(row) not in seen_ids]
 
         append_file = out_path.open("a")
         new_count = 0

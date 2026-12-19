@@ -29,7 +29,7 @@ from pathlib import Path as _Path
 sys.path.insert(0, str(_Path(__file__).resolve().parent.parent))
 
 from c2faith import config as CFG
-from c2faith.io_utils import load_jsonl
+from c2faith.io_utils import load_jsonl, row_key
 from c2faith.ablation_features import (
     classify_edit,
     edit_similarity,
@@ -68,7 +68,7 @@ def build_exp1_df(data, model_name):
         neg = d["negated_step"]
         orig = d["original_step"]
         rows.append({
-            "id": d["id"],
+            "key": row_key(d),
             "model": model_name,
             "correct": correct,
             "negated_step": neg,
@@ -99,7 +99,7 @@ def build_exp2_df(data, model_name):
         neg = d["negated_step"]
         orig = d["original_step"]
         rows.append({
-            "id": d["id"],
+            "key": row_key(d),
             "model": model_name,
             "exact_match": exact,
             "detected": detected,
@@ -323,8 +323,8 @@ plt.close()
 # ============================================================
 print("\n=== Analysis D: Cross-model agreement (Exp1) ===")
 
-# Pivot: for each example id, which models got it right?
-pivot1 = df1_all.pivot_table(index="id", columns="model", values="correct",
+# Pivot: for each example (keyed by question), which models got it right?
+pivot1 = df1_all.pivot_table(index="key", columns="model", values="correct",
                              aggfunc="first")
 pivot1["n_correct"] = pivot1.sum(axis=1)
 
@@ -349,7 +349,7 @@ plt.savefig(f"{OUT_DIR}/figures/exp1_crossmodel_agreement.png", bbox_inches="tig
 plt.close()
 
 # Exp2 cross-model
-pivot2 = df2_all.pivot_table(index="id", columns="model", values="exact_match",
+pivot2 = df2_all.pivot_table(index="key", columns="model", values="exact_match",
                              aggfunc="first")
 pivot2["n_exact"] = pivot2.sum(axis=1)
 
@@ -381,8 +381,8 @@ print("\n=== Analysis E: Universally hard examples (all 3 wrong in Exp1) ===")
 all_wrong_ids = pivot1[pivot1["n_correct"] == 0].index.tolist()
 all_correct_ids = pivot1[pivot1["n_correct"] == 3].index.tolist()
 
-hard_df = df1_o4[df1_o4["id"].isin(all_wrong_ids)]
-easy_df = df1_o4[df1_o4["id"].isin(all_correct_ids)]
+hard_df = df1_o4[df1_o4["key"].isin(all_wrong_ids)]
+easy_df = df1_o4[df1_o4["key"].isin(all_correct_ids)]
 
 if len(hard_df) > 0:
     compare_feats = ["edit_similarity", "math_density", "negated_word_count",

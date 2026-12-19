@@ -93,7 +93,6 @@ def generate_causality_dataset(chains, client, prompt_template, num_samples=CAUS
 
             dataset.append(
                 {
-                    "id": item.get("labeler") or f"cau_{random.randint(1000, 9999)}",
                     "type": "causality_negation",
                     "question": item["prompt"],
                     "original_cot": steps,

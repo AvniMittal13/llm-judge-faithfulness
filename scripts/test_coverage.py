@@ -11,7 +11,7 @@ from tqdm import tqdm
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from c2faith import config as CFG
-from c2faith.io_utils import load_jsonl, load_prompt
+from c2faith.io_utils import load_jsonl, load_prompt, row_key
 from c2faith.llm_client import build_key_client
 from utils import load_local_env
 
@@ -118,14 +118,13 @@ def main():
                 existing_by_id = {}
                 overwrite = True
             else:
-                existing_by_id = {r.get("id"): r for r in existing if r.get("id") is not None}
+                existing_by_id = {row_key(r): r for r in existing}
                 print(f"Resuming: found {len(existing)} existing judged rows in {out_path}")
 
         to_judge = []
         keep = []
         for row in rows:
-            rid = row.get("id")
-            prev = existing_by_id.get(rid)
+            prev = existing_by_id.get(row_key(row))
             if prev and prev.get("judge_final_score") is not None:
                 keep.append(prev)
             else:
