@@ -25,8 +25,7 @@ steps, every step labelled +1 by human annotators).
 | `datasets/faithfulness_causality.jsonl` | one middle step replaced with a plausible but acausal rewrite | 450 |
 | `datasets/faithfulness_coverage_{10,30,50,70,90}.jsonl` | 10 to 90 percent of middle steps removed | 450 each |
 
-Each row has `id`, `type`, `question`, `original_cot`, `degraded_cot` and
-`label`. Causality rows also have `altered_step_index`, `original_step` and
+Each row has `type`, `question`, `original_cot`, `degraded_cot` and `label`. Causality rows also have `altered_step_index`, `original_step` and
 `negated_step`; coverage rows also have `removed_steps` and `removed_indices`.
 
 ```python
